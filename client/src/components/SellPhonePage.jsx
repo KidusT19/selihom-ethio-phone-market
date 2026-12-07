@@ -1,0 +1,275 @@
+import { useState } from 'react';
+import { CheckCircle2, Send, UploadCloud } from 'lucide-react';
+import { submitSellerPhone } from '../api';
+import { applyMarketWatermark } from '../utils/watermark';
+
+const INITIAL_FORM = {
+  brand: 'Samsung',
+  model: '',
+  storage: '128 GB',
+  ram: '8 GB',
+  askingPriceEtb: '',
+  conditionSummary: 'Original Display',
+  neighborhood: 'Adama',
+  sellerName: '',
+  sellerPhone: '',
+  sellerTelegram: ''
+};
+
+export default function SellPhonePage({ t, onBackToMarket }) {
+  const [form, setForm] = useState(INITIAL_FORM);
+  const [files, setFiles] = useState([]);
+  const [previews, setPreviews] = useState([]);
+  const [submitting, setSubmitting] = useState(false);
+  const [errorMsg, setErrorMsg] = useState('');
+  const [done, setDone] = useState(false);
+
+  function handleFileChange(e) {
+    const selected = Array.from(e.target.files || []).slice(0, 5);
+    previews.forEach((url) => URL.revokeObjectURL(url));
+    setFiles(selected);
+    setPreviews(selected.map((f) => URL.createObjectURL(f)));
+  }
+
+  async function handleSubmit(e) {
+    e.preventDefault();
+    setSubmitting(true);
+    setErrorMsg('');
+
+    try {
+      const fd = new FormData();
+      Object.entries(form).forEach(([k, v]) => fd.append(k, String(v)));
+      const processed = await Promise.all(
+        files.map((f) => applyMarketWatermark(f, 'Super Phone Market'))
+      );
+      processed.forEach((file) => fd.append('photos', file));
+
+      await submitSellerPhone(fd);
+      setDone(true);
+      setForm(INITIAL_FORM);
+      previews.forEach((url) => URL.revokeObjectURL(url));
+      setFiles([]);
+      setPreviews([]);
+    } catch (err) {
+      setErrorMsg(err.message);
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  if (done) {
+    return (
+      <section className="page-card" style={{ textAlign: 'center' }} aria-live="polite">
+        <CheckCircle2 size={48} color="#10b981" style={{ marginInline: 'auto', marginBottom: 10 }} />
+        <h1 style={{ marginTop: 0 }}>{t.sellSuccessTitle}</h1>
+        <p style={{ color: 'var(--ink-muted)' }}>{t.sellSuccessBody}</p>
+        <div style={{ display: 'flex', gap: 10, justifyContent: 'center', marginTop: 18 }}>
+          <button type="button" className="btn btn-primary" onClick={onBackToMarket}>
+            {t.navMarket}
+          </button>
+          <button type="button" className="btn btn-outline" onClick={() => setDone(false)}>
+            {t.submitAnother}
+          </button>
+        </div>
+      </section>
+    );
+  }
+
+  return (
+    <section className="page-card">
+      <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 10, marginBottom: 16 }}>
+        <div>
+          <h1 style={{ margin: '0 0 0.25rem', fontSize: '1.4rem' }}>{t.sellTitle}</h1>
+          <p style={{ margin: 0, color: 'var(--ink-muted)', fontSize: '0.94rem' }}>{t.sellSubtitle}</p>
+        </div>
+        <a
+          className="btn btn-outline btn-sm"
+          href="https://t.me/super_adama_admin"
+          target="_blank"
+          rel="noreferrer"
+        >
+          <Send size={15} />
+          @super_adama_admin
+        </a>
+      </div>
+
+      {errorMsg && (
+        <div className="alert-banner alert-error" role="alert">
+          {errorMsg}
+        </div>
+      )}
+
+      <form className="form-grid" onSubmit={handleSubmit}>
+        <div className="form-grid form-grid-2">
+          <div className="field">
+            <label htmlFor="sell-brand">Brand *</label>
+            <select
+              id="sell-brand"
+              required
+              value={form.brand}
+              onChange={(e) => setForm({ ...form, brand: e.target.value })}
+            >
+              <option value="Samsung">Samsung</option>
+              <option value="Apple">Apple</option>
+              <option value="Xiaomi">Xiaomi</option>
+              <option value="Tecno">Tecno</option>
+              <option value="Infinix">Infinix</option>
+              <option value="Google">Google</option>
+              <option value="Other">Other</option>
+            </select>
+          </div>
+
+          <div className="field">
+            <label htmlFor="sell-model">Phone Model *</label>
+            <input
+              id="sell-model"
+              type="text"
+              required
+              placeholder="Samsung A16 5G"
+              value={form.model}
+              onChange={(e) => setForm({ ...form, model: e.target.value })}
+            />
+            <span className="error-msg">Enter phone model.</span>
+          </div>
+        </div>
+
+        <div className="form-grid form-grid-2">
+          <div className="field">
+            <label htmlFor="sell-storage">Storage *</label>
+            <select
+              id="sell-storage"
+              required
+              value={form.storage}
+              onChange={(e) => setForm({ ...form, storage: e.target.value })}
+            >
+              <option value="64 GB">64 GB</option>
+              <option value="128 GB">128 GB</option>
+              <option value="256 GB">256 GB</option>
+              <option value="512 GB">512 GB</option>
+            </select>
+          </div>
+
+          <div className="field">
+            <label htmlFor="sell-ram">RAM</label>
+            <select
+              id="sell-ram"
+              value={form.ram}
+              onChange={(e) => setForm({ ...form, ram: e.target.value })}
+            >
+              <option value="4 GB">4 GB</option>
+              <option value="6 GB">6 GB</option>
+              <option value="8 GB">8 GB</option>
+              <option value="12 GB">12 GB</option>
+            </select>
+          </div>
+        </div>
+
+        <div className="form-grid form-grid-2">
+          <div className="field">
+            <label htmlFor="sell-price">Price (Birr) *</label>
+            <input
+              id="sell-price"
+              type="text"
+              inputmode="numeric"
+              pattern="\d{3,7}"
+              required
+              placeholder="27500"
+              value={form.askingPriceEtb}
+              onChange={(e) => setForm({ ...form, askingPriceEtb: e.target.value })}
+            />
+            <span className="error-msg">Numbers only (e.g. 27500).</span>
+          </div>
+
+          <div className="field">
+            <label htmlFor="sell-condition">Condition</label>
+            <input
+              id="sell-condition"
+              type="text"
+              placeholder="Original Display"
+              value={form.conditionSummary}
+              onChange={(e) => setForm({ ...form, conditionSummary: e.target.value })}
+            />
+          </div>
+        </div>
+
+        <div className="field">
+          <label htmlFor="sell-photos">Phone Photos (up to 5)</label>
+          <input
+            id="sell-photos"
+            type="file"
+            accept="image/jpeg,image/png,image/webp"
+            multiple
+            onChange={handleFileChange}
+          />
+          {previews.length > 0 && (
+            <div className="gallery-thumbs">
+              {previews.map((src, i) => (
+                <div key={src} className="thumb-btn" style={{ cursor: 'default' }}>
+                  <img src={src} alt={`Preview ${i + 1}`} />
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+
+        <div className="form-grid form-grid-2">
+          <div className="field">
+            <label htmlFor="seller-name">Your Name *</label>
+            <input
+              id="seller-name"
+              type="text"
+              required
+              autocomplete="name"
+              value={form.sellerName}
+              onChange={(e) => setForm({ ...form, sellerName: e.target.value })}
+            />
+            <span className="error-msg">Enter your name.</span>
+          </div>
+
+          <div className="field">
+            <label htmlFor="seller-phone">Your Phone *</label>
+            <input
+              id="seller-phone"
+              type="tel"
+              inputmode="tel"
+              required
+              placeholder="09..."
+              value={form.sellerPhone}
+              onChange={(e) => setForm({ ...form, sellerPhone: e.target.value })}
+            />
+            <span className="error-msg">Enter your phone number.</span>
+          </div>
+        </div>
+
+        <div className="form-grid form-grid-2">
+          <div className="field">
+            <label htmlFor="seller-tg">Telegram Username</label>
+            <input
+              id="seller-tg"
+              type="text"
+              placeholder="@username"
+              value={form.sellerTelegram}
+              onChange={(e) => setForm({ ...form, sellerTelegram: e.target.value })}
+            />
+          </div>
+
+          <div className="field">
+            <label htmlFor="seller-area">Location in Adama</label>
+            <input
+              id="seller-area"
+              type="text"
+              placeholder="Adama"
+              value={form.neighborhood}
+              onChange={(e) => setForm({ ...form, neighborhood: e.target.value })}
+            />
+          </div>
+        </div>
+
+        <button type="submit" className="btn btn-emerald" disabled={submitting}>
+          <UploadCloud size={18} />
+          {submitting ? 'Sending...' : 'Send to Admin'}
+        </button>
+      </form>
+    </section>
+  );
+}
