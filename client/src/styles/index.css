@@ -742,3 +742,68 @@ textarea:user-invalid {
   background: var(--primary-soft);
   color: var(--primary-hover);
 }
+
+/* Header Notification Bell & Modal List */
+.notif-btn {
+  position: relative;
+  display: grid;
+  place-items: center;
+  inline-size: 40px;
+  block-size: 40px;
+  border-radius: 999px;
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.notif-btn:hover {
+  background: var(--surface-soft);
+}
+
+.notif-badge {
+  position: absolute;
+  inset-block-start: -4px;
+  inset-inline-end: -4px;
+  min-inline-size: 18px;
+  block-size: 18px;
+  padding-inline: 4px;
+  border-radius: 999px;
+  background: var(--danger);
+  color: #ffffff;
+  font-size: 0.7rem;
+  font-weight: 800;
+  display: grid;
+  place-items: center;
+}
+
+.notif-list {
+  display: grid;
+  gap: 0.65rem;
+}
+
+.notif-item {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  padding: 0.7rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--ink);
+  cursor: pointer;
+  inline-size: 100%;
+}
+
+.notif-item:hover {
+  background: var(--primary-soft);
+  border-color: var(--primary);
+}
+
+.notif-thumb {
+  inline-size: 48px;
+  block-size: 48px;
+  border-radius: 8px;
+  object-fit: cover;
+  flex-shrink: 0;
+}

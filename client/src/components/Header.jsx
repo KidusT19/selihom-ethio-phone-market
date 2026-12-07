@@ -1,6 +1,14 @@
-import { Languages, PlusCircle, Smartphone, Store } from 'lucide-react';
+import { Bell, Languages, Smartphone, Store } from 'lucide-react';
 
-export default function Header({ t, lang, onToggleLang, view, onNavigate }) {
+export default function Header({
+  t,
+  lang,
+  onToggleLang,
+  view,
+  onNavigate,
+  unreadCount = 0,
+  onOpenNotifications
+}) {
   return (
     <header className="site-header">
       <div className="container header-inner">
@@ -31,12 +39,15 @@ export default function Header({ t, lang, onToggleLang, view, onNavigate }) {
 
           <button
             type="button"
-            className="nav-pill nav-sell"
-            aria-current={view === 'sell' ? 'page' : undefined}
-            onClick={() => onNavigate('sell')}
+            className="notif-btn"
+            aria-label={t.notifications}
+            title={t.notifications}
+            onClick={onOpenNotifications}
           >
-            <PlusCircle size={16} />
-            {t.navSell}
+            <Bell size={18} />
+            {unreadCount > 0 && (
+              <span className="notif-badge">{unreadCount > 9 ? '9+' : unreadCount}</span>
+            )}
           </button>
 
           <button

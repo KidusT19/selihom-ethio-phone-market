@@ -1,11 +1,14 @@
-import { useCallback, useEffect, useState } from 'react';
-import { Search, Send } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { PlusCircle, Search, Send } from 'lucide-react';
 import { fetchListings } from './api';
-import { TRANSLATIONS } from './i18n';
+import { TRANSLATIONS, formatBirr } from './i18n';
 import Header from './components/Header';
 import PhoneCard from './components/PhoneCard';
 import PhoneDetailDialog from './components/PhoneDetailDialog';
 import SellPhonePage from './components/SellPhonePage';
+import ModalDialog from './components/ModalDialog';
+
+const SEEN_NOTIFS_KEY = 'spm_seen_notifs';
 
 export default function App() {
   const [lang, setLang] = useState('en');
@@ -18,6 +21,14 @@ export default function App() {
   const [brand, setBrand] = useState('all');
   const [availableOnly, setAvailableOnly] = useState(false);
   const [selectedPhone, setSelectedPhone] = useState(null);
+  const [notifOpen, setNotifOpen] = useState(false);
+  const [seenKeys, setSeenKeys] = useState(() => {
+    try {
+      return JSON.parse(localStorage.getItem(SEEN_NOTIFS_KEY) || '[]');
+    } catch {
+      return [];
+    }
+  });
 
   const t = TRANSLATIONS[lang];
 
@@ -46,6 +57,28 @@ export default function App() {
     loadPhones();
   }, [loadPhones]);
 
+  const notifications = useMemo(() => {
+    return [...listings]
+      .sort((a, b) => new Date(b.updatedAt || b.createdAt) - new Date(a.updatedAt || a.createdAt))
+      .slice(0, 6)
+      .map((phone) => ({
+        key: `${phone.id}:${phone.status}`,
+        phone
+      }));
+  }, [listings]);
+
+  const unreadCount = useMemo(
+    () => notifications.filter((n) => !seenKeys.includes(n.key)).length,
+    [notifications, seenKeys]
+  );
+
+  function openNotifications() {
+    setNotifOpen(true);
+    const allKeys = Array.from(new Set([...seenKeys, ...notifications.map((n) => n.key)]));
+    setSeenKeys(allKeys);
+    localStorage.setItem(SEEN_NOTIFS_KEY, JSON.stringify(allKeys));
+  }
+
   function resetFilters() {
     setSearch('');
     setBrand('all');
@@ -60,6 +93,8 @@ export default function App() {
         onToggleLang={() => setLang((prev) => (prev === 'en' ? 'am' : 'en'))}
         view={view}
         onNavigate={setView}
+        unreadCount={unreadCount}
+        onOpenNotifications={openNotifications}
       />
 
       {view === 'market' && (
@@ -67,6 +102,10 @@ export default function App() {
           <div className="container hero-strip-inner">
             <h1>{t.heroTitle}</h1>
             <div className="hero-actions">
+              <button type="button" className="btn btn-emerald" onClick={() => setView('sell')}>
+                <PlusCircle size={17} />
+                {t.sellCta}
+              </button>
               <a
                 className="btn btn-outline"
                 href="https://t.me/SuperPhoneMarket"
@@ -162,6 +201,59 @@ export default function App() {
         onClose={() => setSelectedPhone(null)}
         t={t}
       />
+
+      <ModalDialog
+        open={notifOpen}
+        onClose={() => setNotifOpen(false)}
+        title={t.notifications}
+      >
+        {notifications.length === 0 ? (
+          <p>{t.noNotifications}</p>
+        ) : (
+          <div className="notif-list">
+            {notifications.map(({ key, phone }) => {
+              const statusLabel =
+                phone.status === 'sold'
+                  ? t.sold
+                  : phone.status === 'reserved'
+                  ? t.reserved
+                  : t.available;
+              const statusClass =
+                phone.status === 'sold'
+                  ? 'status-sold'
+                  : phone.status === 'reserved'
+                  ? 'status-reserved'
+                  : 'status-available';
+              return (
+                <button
+                  key={key}
+                  type="button"
+                  className="notif-item"
+                  onClick={() => {
+                    setNotifOpen(false);
+                    setSelectedPhone(phone);
+                  }}
+                >
+                  <img
+                    className="notif-thumb"
+                    src={phone.images?.[0] || '/samples/samsung-a16.svg'}
+                    alt={phone.model}
+                  />
+                  <span style={{ flex: 1, textAlign: 'start' }}>
+                    <strong style={{ display: 'block' }}>{phone.model}</strong>
+                    <span style={{ fontSize: '0.86rem', color: 'var(--ink-muted)' }}>
+                      {formatBirr(phone.priceEtb)} {t.birr} · {phone.storage}
+                    </span>
+                  </span>
+                  <span className={`status-badge ${statusClass}`} style={{ position: 'static', boxShadow: 'none' }}>
+                    {statusLabel}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        )}
+      </ModalDialog>
     </>
   );
 }
