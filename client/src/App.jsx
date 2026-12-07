@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { PlusCircle, Search, Send } from 'lucide-react';
+import { Search, Send } from 'lucide-react';
 import { fetchListings } from './api';
 import { TRANSLATIONS } from './i18n';
 import Header from './components/Header';
@@ -67,10 +67,6 @@ export default function App() {
           <div className="container hero-strip-inner">
             <h1>{t.heroTitle}</h1>
             <div className="hero-actions">
-              <button type="button" className="btn btn-emerald" onClick={() => setView('sell')}>
-                <PlusCircle size={17} />
-                {t.sellCta}
-              </button>
               <a
                 className="btn btn-outline"
                 href="https://t.me/SuperPhoneMarket"
@@ -94,6 +90,7 @@ export default function App() {
                   <Search size={18} className="search-icon" />
                   <input
                     type="search"
+                    className="search-input"
                     aria-label="Search phones"
                     placeholder={t.searchPlaceholder}
                     value={search}

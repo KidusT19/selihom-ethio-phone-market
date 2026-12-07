@@ -321,8 +321,8 @@ textarea {
   pointer-events: none;
 }
 
-.search-input-wrap input {
-  padding-inline-start: 2.5rem;
+.search-input-wrap input.search-input {
+  padding-inline-start: 2.65rem;
 }
 
 .chip-toggle {
@@ -638,9 +638,7 @@ dialog::backdrop {
   color: var(--ink);
 }
 
-input:not([type='checkbox']):not([type='file']),
-select,
-textarea {
+:where(input:not([type='checkbox']):not([type='file']), select, textarea) {
   inline-size: 100%;
   min-block-size: 48px;
   font-size: max(1rem, 1em);
