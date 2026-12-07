@@ -15,20 +15,20 @@ export default function PhoneCard({ phone, t, onInspect }) {
       ? 'status-reserved'
       : 'status-available';
 
+  const photo1 = phone.images?.[0] || '/samples/samsung-a16.svg';
+  const photo2 = phone.images?.[1] || '/samples/samsung-a16-back.svg';
+
   return (
     <article className={`phone-card ${phone.status === 'sold' ? 'is-sold' : ''}`}>
       <div className="card-media">
         <button
           type="button"
-          className="card-media-btn"
+          className="card-media-btn card-media-dual"
           onClick={() => onInspect(phone)}
           aria-label={phone.model}
         >
-          <img
-            src={phone.images?.[0] || '/samples/samsung-a16.svg'}
-            alt={phone.model}
-            loading="lazy"
-          />
+          <img src={photo1} alt={`${phone.model} photo 1`} loading="lazy" />
+          <img src={photo2} alt={`${phone.model} photo 2`} loading="lazy" />
         </button>
 
         <span className={`status-badge ${statusClass}`}>{statusLabel}</span>
@@ -39,6 +39,7 @@ export default function PhoneCard({ phone, t, onInspect }) {
         <p className="card-specs">
           {phone.storage} / {phone.ram} · {phone.conditionSummary}
         </p>
+        {phone.description && <p className="card-desc">{phone.description}</p>}
         <div className="card-price">
           {formatBirr(phone.priceEtb)} {t.birr}
         </div>

@@ -112,7 +112,7 @@ function createSeedData() {
         description: 'Factory unlocked iPhone 13 128GB Midnight. Original screen with True Tone, Face ID 100%, comes with box and original cable.',
         contactPhone: '0981898606',
         contactTelegram: '@super_adama_admin',
-        images: ['/samples/iphone-13.svg'],
+        images: ['/samples/iphone-13.svg', '/samples/iphone-13-back.svg'],
         sellerName: 'Hanna G.',
         sellerPhone: '0933445566',
         commissionEtb: 1620,
@@ -145,7 +145,7 @@ function createSeedData() {
         description: 'Used 2 months only. 200MP camera, 120Hz AMOLED, box & 67W charger included. Currently reserved for inspection.',
         contactPhone: '0981898606',
         contactTelegram: '@super_adama_admin',
-        images: ['/samples/redmi-note-13.svg'],
+        images: ['/samples/redmi-note-13.svg', '/samples/redmi-note-13-back.svg'],
         sellerName: 'Yonas B.',
         sellerPhone: '0944556677',
         commissionEtb: 945,
@@ -178,7 +178,7 @@ function createSeedData() {
         description: 'Tecno Camon 30 256/8GB, clean body, sharp AMOLED screen, full box.',
         contactPhone: '0981898606',
         contactTelegram: '@super_adama_admin',
-        images: ['/samples/tecno-camon-30.svg'],
+        images: ['/samples/tecno-camon-30.svg', '/samples/tecno-camon-30-back.svg'],
         sellerName: 'Biniyam K.',
         sellerPhone: '0955667788',
         commissionEtb: 684,
@@ -211,7 +211,7 @@ function createSeedData() {
         description: 'Google Pixel 7 128GB Obsidian. Sold via Super Phone Market in under 24 hours.',
         contactPhone: '0981898606',
         contactTelegram: '@super_adama_admin',
-        images: ['/samples/pixel-7.svg'],
+        images: ['/samples/pixel-7.svg', '/samples/pixel-7-back.svg'],
         sellerName: 'Robel S.',
         sellerPhone: '0966778899',
         commissionEtb: 1050,
@@ -245,7 +245,7 @@ function createSeedData() {
         sellerName: 'Natnael A.',
         sellerPhone: '0912345678',
         sellerTelegram: '@natnael_adama',
-        images: ['/samples/samsung-a54.svg'],
+        images: ['/samples/samsung-a54.svg', '/samples/samsung-a54-back.svg'],
         status: 'pending',
         createdAt: new Date(now - 1000 * 60 * 45).toISOString()
       }
@@ -266,6 +266,29 @@ function createSeedData() {
   };
 }
 
+const SAMPLE_SECOND_PHOTO = {
+  '/samples/iphone-13.svg': '/samples/iphone-13-back.svg',
+  '/samples/redmi-note-13.svg': '/samples/redmi-note-13-back.svg',
+  '/samples/tecno-camon-30.svg': '/samples/tecno-camon-30-back.svg',
+  '/samples/pixel-7.svg': '/samples/pixel-7-back.svg',
+  '/samples/samsung-a54.svg': '/samples/samsung-a54-back.svg',
+  '/samples/samsung-a16.svg': '/samples/samsung-a16-back.svg',
+  '/samples/galaxy-s10-5g.svg': '/samples/galaxy-s10-back.svg'
+};
+
+function ensureTwoPhotos(item) {
+  if (!Array.isArray(item.images) || item.images.length === 0) {
+    item.images = ['/samples/samsung-a16.svg', '/samples/samsung-a16-back.svg'];
+    return true;
+  }
+  if (item.images.length === 1) {
+    const first = item.images[0];
+    item.images.push(SAMPLE_SECOND_PHOTO[first] || '/samples/samsung-a16-back.svg');
+    return true;
+  }
+  return false;
+}
+
 function readDb() {
   ensureDir(DATA_DIR);
   if (!fs.existsSync(DB_PATH)) {
@@ -274,7 +297,16 @@ function readDb() {
     return seed;
   }
   const raw = fs.readFileSync(DB_PATH, 'utf8');
-  return JSON.parse(raw);
+  const data = JSON.parse(raw);
+  let updated = false;
+  for (const item of data.listings || []) {
+    if (ensureTwoPhotos(item)) updated = true;
+  }
+  for (const sub of data.submissions || []) {
+    if (ensureTwoPhotos(sub)) updated = true;
+  }
+  if (updated) writeDb(data);
+  return data;
 }
 
 function writeDb(data) {

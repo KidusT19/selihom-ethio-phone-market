@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Check, LogOut, PlusCircle, ShieldCheck, Trash2, XCircle } from 'lucide-react';
+import { Check, LogOut, PlusCircle, ShieldCheck, Trash2, X, XCircle } from 'lucide-react';
 import {
   adminApproveSubmission,
   adminCreateListing,
@@ -22,6 +22,7 @@ const EMPTY_NEW = {
   ram: '4 GB',
   priceEtb: '',
   conditionSummary: 'Original Display',
+  description: '',
   neighborhood: 'Adama'
 };
 
@@ -35,6 +36,7 @@ export default function AdminDashboard({ t, onListingsChanged }) {
   const [priceEdits, setPriceEdits] = useState({});
   const [newForm, setNewForm] = useState(EMPTY_NEW);
   const [newFiles, setNewFiles] = useState([]);
+  const [newPreviews, setNewPreviews] = useState([]);
 
   async function loadDashboard(activeToken = token) {
     if (!activeToken) return;
@@ -57,7 +59,7 @@ export default function AdminDashboard({ t, onListingsChanged }) {
 
   function showToast(msg) {
     setToast(msg);
-    setTimeout(() => setToast(''), 3000);
+    setTimeout(() => setToast(''), 3200);
   }
 
   async function handleLogin(e) {
@@ -124,8 +126,28 @@ export default function AdminDashboard({ t, onListingsChanged }) {
     }
   }
 
+  function handleAdminFiles(e) {
+    const picked = Array.from(e.target.files || []);
+    if (!picked.length) return;
+    const next = [...newFiles, ...picked].slice(0, 5);
+    newPreviews.forEach((u) => URL.revokeObjectURL(u));
+    setNewFiles(next);
+    setNewPreviews(next.map((f) => URL.createObjectURL(f)));
+    e.target.value = '';
+  }
+
+  function removeAdminFile(idx) {
+    URL.revokeObjectURL(newPreviews[idx]);
+    setNewFiles(newFiles.filter((_, i) => i !== idx));
+    setNewPreviews(newPreviews.filter((_, i) => i !== idx));
+  }
+
   async function handleCreate(e) {
     e.preventDefault();
+    if (newFiles.length < 2) {
+      showToast('Please attach at least 2 photos for the post.');
+      return;
+    }
     try {
       const fd = new FormData();
       Object.entries(newForm).forEach(([k, v]) => fd.append(k, String(v)));
@@ -135,7 +157,9 @@ export default function AdminDashboard({ t, onListingsChanged }) {
       watermarked.forEach((f) => fd.append('photos', f));
       const res = await adminCreateListing(token, fd);
       setNewForm(EMPTY_NEW);
+      newPreviews.forEach((u) => URL.revokeObjectURL(u));
       setNewFiles([]);
+      setNewPreviews([]);
       setTab('listings');
       showToast(`Posted ${res.listing.model}!`);
       await loadDashboard();
@@ -225,10 +249,13 @@ export default function AdminDashboard({ t, onListingsChanged }) {
               <div className="admin-item-info">
                 <img className="admin-thumb" src={sub.images?.[0] || '/samples/samsung-a54.svg'} alt={sub.model} />
                 <div>
-                  <strong>{sub.model}</strong> ({sub.status})
+                  <strong>{sub.model}</strong> ({sub.status}) · {sub.images?.length || 0} photos
                   <div style={{ fontSize: '0.88rem', color: 'var(--ink-muted)' }}>
                     {sub.storage} / {sub.ram} · {formatBirr(sub.askingPriceEtb)} ብር
                   </div>
+                  {sub.description && (
+                    <div style={{ fontSize: '0.84rem', color: 'var(--ink-muted)' }}>{sub.description}</div>
+                  )}
                   <div style={{ fontSize: '0.82rem', color: 'var(--ink-soft)' }}>
                     {sub.sellerName} · {sub.sellerPhone} {sub.sellerTelegram}
                   </div>
@@ -265,7 +292,7 @@ export default function AdminDashboard({ t, onListingsChanged }) {
               <div className="admin-item-info">
                 <img className="admin-thumb" src={item.images?.[0] || '/samples/samsung-a16.svg'} alt={item.model} />
                 <div>
-                  <strong>{item.model}</strong>
+                  <strong>{item.model}</strong> · {item.images?.length || 0} photos
                   <div style={{ fontSize: '0.88rem', color: 'var(--ink-muted)' }}>
                     {formatBirr(item.priceEtb)} ብር · {item.storage} / {item.ram}
                   </div>
@@ -367,14 +394,45 @@ export default function AdminDashboard({ t, onListingsChanged }) {
           </div>
 
           <div className="field">
-            <label htmlFor="adm-photos">Photos</label>
+            <label htmlFor="adm-desc">Description *</label>
+            <textarea
+              id="adm-desc"
+              required
+              placeholder="Write phone description..."
+              value={newForm.description}
+              onChange={(e) => setNewForm({ ...newForm, description: e.target.value })}
+            />
+          </div>
+
+          <div className="field">
+            <label htmlFor="adm-photos">Photos * (At least 2 photos required, max 5)</label>
             <input
               id="adm-photos"
               type="file"
               accept="image/jpeg,image/png,image/webp"
               multiple
-              onChange={(e) => setNewFiles(Array.from(e.target.files || []).slice(0, 5))}
+              onChange={handleAdminFiles}
             />
+            <span style={{ fontSize: '0.82rem', color: newFiles.length >= 2 ? 'var(--available-ink)' : 'var(--ink-soft)', fontWeight: 600 }}>
+              {newFiles.length} / 2 minimum photos attached
+            </span>
+            {newPreviews.length > 0 && (
+              <div className="gallery-thumbs">
+                {newPreviews.map((src, i) => (
+                  <div key={src} className="thumb-wrap">
+                    <img src={src} alt={`Admin preview ${i + 1}`} />
+                    <button
+                      type="button"
+                      className="thumb-remove"
+                      aria-label={`Remove photo ${i + 1}`}
+                      onClick={() => removeAdminFile(i)}
+                    >
+                      <X size={12} />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
 
           <button type="submit" className="btn btn-emerald">

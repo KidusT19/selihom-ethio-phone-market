@@ -169,14 +169,21 @@ userApp.post('/api/submissions', upload.array('photos', 5), async (req, res) => 
     const sellerPhone = cleanText(body.sellerPhone, 25);
     const sellerTelegram = cleanText(body.sellerTelegram, 50);
     const neighborhood = cleanText(body.neighborhood, 80) || 'Adama';
+    const description = cleanText(body.description, 600);
+    const uploadedUrls = (req.files || []).map((f) => `/uploads/${f.filename}`);
 
-    if (!brand || !model || !storageCap || askingPriceEtb <= 0 || !sellerName || !sellerPhone) {
+    if (!brand || !model || !storageCap || askingPriceEtb <= 0 || !sellerName || !sellerPhone || !description) {
       return res.status(400).json({
-        error: 'Please fill in brand, model, storage, asking price, your name, and phone number.'
+        error: 'Please fill in brand, model, storage, price, description, your name, and phone number.'
       });
     }
 
-    const uploadedUrls = (req.files || []).map((f) => `/uploads/${f.filename}`);
+    if (uploadedUrls.length < 2) {
+      return res.status(400).json({
+        error: 'Please attach at least 2 photos of the phone.'
+      });
+    }
+
     const db = readDb();
     const submission = {
       id: makeId('sub'),
@@ -197,11 +204,11 @@ userApp.post('/api/submissions', upload.array('photos', 5), async (req, res) => 
       batteryHealth: cleanText(body.batteryHealth, 20),
       color: cleanText(body.color, 40),
       neighborhood,
-      description: cleanText(body.description, 600),
+      description,
       sellerName,
       sellerPhone,
       sellerTelegram,
-      images: uploadedUrls.length ? uploadedUrls : ['/samples/samsung-a54.svg'],
+      images: uploadedUrls,
       status: 'pending',
       createdAt: new Date().toISOString()
     };
@@ -298,12 +305,16 @@ adminApp.post('/api/admin/listings', requireAdmin, upload.array('photos', 5), as
     const priceEtb = parsePositiveInt(body.priceEtb, 0);
     const model = cleanText(body.model, 80);
     const brand = cleanText(body.brand, 40);
+    const description = cleanText(body.description, 600);
+    const uploadedUrls = (req.files || []).map((f) => `/uploads/${f.filename}`);
 
-    if (!brand || !model || priceEtb <= 0) {
-      return res.status(400).json({ error: 'Brand, model, and price are required.' });
+    if (!brand || !model || priceEtb <= 0 || !description) {
+      return res.status(400).json({ error: 'Brand, model, price, and description are required.' });
     }
 
-    const uploadedUrls = (req.files || []).map((f) => `/uploads/${f.filename}`);
+    if (uploadedUrls.length < 2) {
+      return res.status(400).json({ error: 'Please attach at least 2 photos for the post.' });
+    }
     const now = new Date().toISOString();
     const rate = (db.settings.commissionRatePercent || 3) / 100;
 
@@ -328,10 +339,10 @@ adminApp.post('/api/admin/listings', requireAdmin, upload.array('photos', 5), as
       batteryHealth: cleanText(body.batteryHealth, 20),
       color: cleanText(body.color, 40),
       neighborhood: cleanText(body.neighborhood, 80) || 'Adama',
-      description: cleanText(body.description, 600),
+      description,
       contactPhone: cleanText(body.contactPhone, 25) || db.settings.adminPhone,
       contactTelegram: cleanText(body.contactTelegram, 50) || db.settings.adminHandle,
-      images: uploadedUrls.length ? uploadedUrls : ['/samples/samsung-a16.svg'],
+      images: uploadedUrls,
       sellerName: cleanText(body.sellerName, 60) || 'Direct Stock',
       sellerPhone: cleanText(body.sellerPhone, 25) || db.settings.adminPhone,
       commissionEtb: parsePositiveInt(body.commissionEtb, Math.round(priceEtb * rate)),

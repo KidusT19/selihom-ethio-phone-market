@@ -55,6 +55,16 @@ const SAMPLE_CARDS = [
     screenLines: ['iPhone 13 · 128 GB', 'Battery Health: 88%', 'Face ID & True Tone OK', 'Box + Cable Included', '54,000 ብር']
   },
   {
+    file: 'iphone-13-back.svg',
+    title: 'iPhone 13 · Back',
+    subtitle: 'Midnight Glass · Dual 12MP',
+    badge: 'Super Phone Market',
+    accent: '#34d399',
+    bg1: '#022c22',
+    bg2: '#0f172a',
+    screenLines: ['Midnight Finish', 'Diagonal Dual Camera', 'Box & Original Cable', 'Adama Inspected']
+  },
+  {
     file: 'redmi-note-13.svg',
     title: 'Redmi Note 13 Pro',
     subtitle: '256 GB / 8 GB · Aurora Purple',
@@ -63,6 +73,16 @@ const SAMPLE_CARDS = [
     bg1: '#500724',
     bg2: '#1e1b4b',
     screenLines: ['Redmi Note 13 Pro', '200MP OIS Camera', '120Hz AMOLED', '67W Charger Included', '31,500 ብር']
+  },
+  {
+    file: 'redmi-note-13-back.svg',
+    title: 'Redmi Note 13 Pro · Back',
+    subtitle: 'Aurora Purple · 200MP Lens',
+    badge: 'Super Phone Market',
+    accent: '#f472b6',
+    bg1: '#3b0764',
+    bg2: '#1e1b4b',
+    screenLines: ['Used 2 Months Only', '200MP OIS Triple Cam', '67W Turbo Charger', 'Like New Condition']
   },
   {
     file: 'tecno-camon-30.svg',
@@ -75,6 +95,16 @@ const SAMPLE_CARDS = [
     screenLines: ['Tecno Camon 30', '256 GB · 8 GB RAM', 'Original AMOLED', 'Full Box · Dual SIM', '22,800 ብር']
   },
   {
+    file: 'tecno-camon-30-back.svg',
+    title: 'Tecno Camon 30 · Back',
+    subtitle: 'Uyuni Salt White · Camera Ring',
+    badge: 'Super Phone Market',
+    accent: '#fbbf24',
+    bg1: '#111827',
+    bg2: '#374151',
+    screenLines: ['Uyuni Salt White', '50MP OIS Main Cam', 'Full Box Included', 'Adama Ready']
+  },
+  {
     file: 'pixel-7.svg',
     title: 'Google Pixel 7',
     subtitle: '128 GB / 8 GB · Obsidian',
@@ -85,6 +115,16 @@ const SAMPLE_CARDS = [
     screenLines: ['Google Pixel 7', 'Tensor G2 · 128 GB', 'Factory Unlocked', 'Clean Camera Bar', '35,000 ብር']
   },
   {
+    file: 'pixel-7-back.svg',
+    title: 'Google Pixel 7 · Back',
+    subtitle: 'Obsidian · Aluminum Visor',
+    badge: 'Super Phone Market',
+    accent: '#818cf8',
+    bg1: '#18181b',
+    bg2: '#27272a',
+    screenLines: ['Obsidian Glass Back', '50MP Dual Pixel Cam', 'Factory Unlocked', 'Clean Frame']
+  },
+  {
     file: 'samsung-a54.svg',
     title: 'Samsung A54 5G',
     subtitle: '128 GB / 8 GB · Seller Upload',
@@ -93,6 +133,16 @@ const SAMPLE_CARDS = [
     bg1: '#052e16',
     bg2: '#14532d',
     screenLines: ['Galaxy A54 5G', 'Awesome Lime', '128 GB · 8 GB RAM', 'Box Included', 'Asking: 33,500 ብር']
+  },
+  {
+    file: 'samsung-a54-back.svg',
+    title: 'Samsung A54 5G · Back',
+    subtitle: 'Awesome Lime · Triple Cam',
+    badge: 'Seller Submission',
+    accent: '#4ade80',
+    bg1: '#064e3b',
+    bg2: '#14532d',
+    screenLines: ['Awesome Lime Glass', 'Original Display', 'Box Included', 'Adama (Dembela)']
   }
 ];
 

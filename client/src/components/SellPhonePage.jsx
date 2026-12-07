@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { CheckCircle2, Send, UploadCloud } from 'lucide-react';
+import { CheckCircle2, Send, UploadCloud, X } from 'lucide-react';
 import { submitSellerPhone } from '../api';
 import { applyMarketWatermark } from '../utils/watermark';
 
@@ -10,6 +10,7 @@ const INITIAL_FORM = {
   ram: '8 GB',
   askingPriceEtb: '',
   conditionSummary: 'Original Display',
+  description: '',
   neighborhood: 'Adama',
   sellerName: '',
   sellerPhone: '',
@@ -25,17 +26,33 @@ export default function SellPhonePage({ t, onBackToMarket }) {
   const [done, setDone] = useState(false);
 
   function handleFileChange(e) {
-    const selected = Array.from(e.target.files || []).slice(0, 5);
+    const picked = Array.from(e.target.files || []);
+    if (!picked.length) return;
+    const nextFiles = [...files, ...picked].slice(0, 5);
     previews.forEach((url) => URL.revokeObjectURL(url));
-    setFiles(selected);
-    setPreviews(selected.map((f) => URL.createObjectURL(f)));
+    setFiles(nextFiles);
+    setPreviews(nextFiles.map((f) => URL.createObjectURL(f)));
+    e.target.value = '';
+  }
+
+  function removePhoto(index) {
+    URL.revokeObjectURL(previews[index]);
+    const nextFiles = files.filter((_, i) => i !== index);
+    const nextPreviews = previews.filter((_, i) => i !== index);
+    setFiles(nextFiles);
+    setPreviews(nextPreviews);
   }
 
   async function handleSubmit(e) {
     e.preventDefault();
-    setSubmitting(true);
     setErrorMsg('');
 
+    if (files.length < 2) {
+      setErrorMsg('Please attach at least 2 photos of the phone (front & back).');
+      return;
+    }
+
+    setSubmitting(true);
     try {
       const fd = new FormData();
       Object.entries(form).forEach(([k, v]) => fd.append(k, String(v)));
@@ -193,7 +210,19 @@ export default function SellPhonePage({ t, onBackToMarket }) {
         </div>
 
         <div className="field">
-          <label htmlFor="sell-photos">Phone Photos (up to 5)</label>
+          <label htmlFor="sell-desc">Description *</label>
+          <textarea
+            id="sell-desc"
+            required
+            placeholder="Describe battery, display, scratches, accessories..."
+            value={form.description}
+            onChange={(e) => setForm({ ...form, description: e.target.value })}
+          />
+          <span className="error-msg">Please write a short description.</span>
+        </div>
+
+        <div className="field">
+          <label htmlFor="sell-photos">Phone Photos * (At least 2 photos required, max 5)</label>
           <input
             id="sell-photos"
             type="file"
@@ -201,11 +230,22 @@ export default function SellPhonePage({ t, onBackToMarket }) {
             multiple
             onChange={handleFileChange}
           />
+          <span style={{ fontSize: '0.82rem', color: files.length >= 2 ? 'var(--available-ink)' : 'var(--ink-soft)', fontWeight: 600 }}>
+            {files.length} / 2 minimum photos attached
+          </span>
           {previews.length > 0 && (
             <div className="gallery-thumbs">
               {previews.map((src, i) => (
-                <div key={src} className="thumb-btn" style={{ cursor: 'default' }}>
+                <div key={src} className="thumb-wrap">
                   <img src={src} alt={`Preview ${i + 1}`} />
+                  <button
+                    type="button"
+                    className="thumb-remove"
+                    aria-label={`Remove photo ${i + 1}`}
+                    onClick={() => removePhoto(i)}
+                  >
+                    <X size={12} />
+                  </button>
                 </div>
               ))}
             </div>
