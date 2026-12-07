@@ -57,6 +57,21 @@ export default function App() {
     loadPhones();
   }, [loadPhones]);
 
+  // Auto-refresh when returning from the Admin tab so new posts appear immediately
+  useEffect(() => {
+    const onFocusOrVisible = () => {
+      if (document.visibilityState === 'visible') {
+        loadPhones();
+      }
+    };
+    window.addEventListener('focus', onFocusOrVisible);
+    document.addEventListener('visibilitychange', onFocusOrVisible);
+    return () => {
+      window.removeEventListener('focus', onFocusOrVisible);
+      document.removeEventListener('visibilitychange', onFocusOrVisible);
+    };
+  }, [loadPhones]);
+
   const notifications = useMemo(() => {
     return [...listings]
       .sort((a, b) => new Date(b.updatedAt || b.createdAt) - new Date(a.updatedAt || a.createdAt))

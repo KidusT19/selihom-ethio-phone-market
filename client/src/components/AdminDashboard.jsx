@@ -377,7 +377,7 @@ export default function AdminDashboard({ t, onListingsChanged }) {
                 id="adm-price"
                 required
                 inputmode="numeric"
-                pattern="\d{3,7}"
+                pattern="[\d,]{3,9}"
                 placeholder="27500"
                 value={newForm.priceEtb}
                 onChange={(e) => setNewForm({ ...newForm, priceEtb: e.target.value })}

@@ -188,7 +188,7 @@ export default function SellPhonePage({ t, onBackToMarket }) {
               id="sell-price"
               type="text"
               inputmode="numeric"
-              pattern="\d{3,7}"
+              pattern="[\d,]{3,9}"
               required
               placeholder="27500"
               value={form.askingPriceEtb}
