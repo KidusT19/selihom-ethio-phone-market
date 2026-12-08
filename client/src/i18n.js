@@ -17,6 +17,7 @@ export const TRANSLATIONS = {
     reserved: 'Reserved',
     sold: 'Sold',
     birr: 'ብር',
+    postedOn: 'Posted',
     viewDetails: 'View & Buy',
     callAdmin: 'Call Admin',
     telegramDm: 'Message on Telegram',
@@ -48,6 +49,7 @@ export const TRANSLATIONS = {
     reserved: 'ተይዟል',
     sold: 'ተሽጧል',
     birr: 'ብር',
+    postedOn: 'የተለጠፈበት ቀን',
     viewDetails: 'ይመልከቱ / ይግዙ',
     callAdmin: 'ይደውሉ',
     telegramDm: 'በቴሌግራም ያናግሩ',
@@ -65,4 +67,14 @@ export const TRANSLATIONS = {
 
 export function formatBirr(num) {
   return Number(num || 0).toLocaleString('en-US');
+}
+
+export function formatPostDate(isoString, withTime = false) {
+  if (!isoString) return '';
+  const date = new Date(isoString);
+  if (Number.isNaN(date.getTime())) return '';
+  return date.toLocaleString('en-US', withTime
+    ? { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' }
+    : { month: 'short', day: 'numeric', year: 'numeric' }
+  );
 }

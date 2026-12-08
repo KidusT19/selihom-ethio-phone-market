@@ -470,6 +470,15 @@ textarea {
   margin-block-start: 0.2rem;
 }
 
+.card-date {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.78rem;
+  color: var(--ink-soft);
+  margin: 0.1rem 0 0;
+}
+
 .card-footer {
   padding: 0 1rem 1rem;
 }

@@ -12,7 +12,7 @@ import {
   getStoredToken,
   setStoredToken
 } from '../api';
-import { formatBirr } from '../i18n';
+import { formatBirr, formatPostDate } from '../i18n';
 import { applyMarketWatermark } from '../utils/watermark';
 
 const EMPTY_NEW = {
@@ -257,7 +257,7 @@ export default function AdminDashboard({ t, onListingsChanged }) {
                     <div style={{ fontSize: '0.84rem', color: 'var(--ink-muted)' }}>{sub.description}</div>
                   )}
                   <div style={{ fontSize: '0.82rem', color: 'var(--ink-soft)' }}>
-                    {sub.sellerName} · {sub.sellerPhone} {sub.sellerTelegram}
+                    {sub.sellerName} · {sub.sellerPhone} {sub.sellerTelegram} · {formatPostDate(sub.createdAt, true)}
                   </div>
                 </div>
               </div>
@@ -295,6 +295,9 @@ export default function AdminDashboard({ t, onListingsChanged }) {
                   <strong>{item.model}</strong> · {item.images?.length || 0} photos
                   <div style={{ fontSize: '0.88rem', color: 'var(--ink-muted)' }}>
                     {formatBirr(item.priceEtb)} ብር · {item.storage} / {item.ram}
+                  </div>
+                  <div style={{ fontSize: '0.8rem', color: 'var(--ink-soft)' }}>
+                    {t.postedOn}: {formatPostDate(item.createdAt, true)}
                   </div>
                 </div>
               </div>

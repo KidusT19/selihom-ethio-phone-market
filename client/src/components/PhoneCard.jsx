@@ -1,4 +1,5 @@
-import { formatBirr } from '../i18n';
+import { Calendar } from 'lucide-react';
+import { formatBirr, formatPostDate } from '../i18n';
 
 export default function PhoneCard({ phone, t, onInspect }) {
   const statusLabel =
@@ -43,6 +44,12 @@ export default function PhoneCard({ phone, t, onInspect }) {
         <div className="card-price">
           {formatBirr(phone.priceEtb)} {t.birr}
         </div>
+        {phone.createdAt && (
+          <p className="card-date">
+            <Calendar size={13} />
+            {t.postedOn}: {formatPostDate(phone.createdAt, true)}
+          </p>
+        )}
       </div>
 
       <div className="card-footer">

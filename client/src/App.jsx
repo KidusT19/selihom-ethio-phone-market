@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { PlusCircle, Search, Send } from 'lucide-react';
 import { fetchListings } from './api';
-import { TRANSLATIONS, formatBirr } from './i18n';
+import { TRANSLATIONS, formatBirr, formatPostDate } from './i18n';
 import Header from './components/Header';
 import PhoneCard from './components/PhoneCard';
 import PhoneDetailDialog from './components/PhoneDetailDialog';
@@ -258,7 +258,7 @@ export default function App() {
                   <span style={{ flex: 1, textAlign: 'start' }}>
                     <strong style={{ display: 'block' }}>{phone.model}</strong>
                     <span style={{ fontSize: '0.86rem', color: 'var(--ink-muted)' }}>
-                      {formatBirr(phone.priceEtb)} {t.birr} · {phone.storage}
+                      {formatBirr(phone.priceEtb)} {t.birr} · {phone.storage} · {formatPostDate(phone.createdAt, true)}
                     </span>
                   </span>
                   <span className={`status-badge ${statusClass}`} style={{ position: 'static', boxShadow: 'none' }}>

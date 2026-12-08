@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
-import { MapPin, PhoneCall, Send } from 'lucide-react';
+import { Calendar, MapPin, PhoneCall, Send } from 'lucide-react';
 import ModalDialog from './ModalDialog';
-import { formatBirr } from '../i18n';
+import { formatBirr, formatPostDate } from '../i18n';
 
 export default function PhoneDetailDialog({ phone, onClose, t }) {
   const [activeIndex, setActiveIndex] = useState(0);
@@ -72,6 +72,11 @@ export default function PhoneDetailDialog({ phone, onClose, t }) {
             {phone.neighborhood && (
               <span className="spec-pill">
                 <MapPin size={13} /> {phone.neighborhood}
+              </span>
+            )}
+            {phone.createdAt && (
+              <span className="spec-pill">
+                <Calendar size={13} /> {t.postedOn}: {formatPostDate(phone.createdAt, true)}
               </span>
             )}
           </div>

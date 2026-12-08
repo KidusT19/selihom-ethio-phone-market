@@ -27,6 +27,7 @@ function formatTelegramPost(listing, baseUrl = 'http://localhost:5173') {
     `⚡ ${listing.conditionSummary || 'Original Condition'}`,
     listing.batteryHealth ? `🔋 Battery: ${listing.batteryHealth}` : null,
     listing.neighborhood ? `📍 ${listing.neighborhood}` : null,
+    listing.createdAt ? `📅 Posted: ${new Date(listing.createdAt).toLocaleString('en-US', { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' })}` : null,
     '',
     `💰 ${formatEtb(listing.priceEtb)} ብር`,
     tags.length ? `🏷️ ${tags.join(' · ')}` : null,
