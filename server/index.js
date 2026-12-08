@@ -105,7 +105,14 @@ userApp.get('/api/listings', (req, res) => {
   }
 
   if (brand !== 'all') {
-    items = items.filter((item) => item.brand.toLowerCase() === String(brand).toLowerCase());
+    const b = String(brand).toLowerCase();
+    items = items.filter((item) => {
+      const itemBrand = item.brand.toLowerCase();
+      if (b === 'iphone' || b === 'apple') {
+        return itemBrand === 'iphone' || itemBrand === 'apple';
+      }
+      return itemBrand === b;
+    });
   }
 
   if (storageFilter !== 'all') {

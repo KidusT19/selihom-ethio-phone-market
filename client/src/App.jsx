@@ -159,9 +159,10 @@ export default function App() {
                 >
                   <option value="all">{t.allBrands}</option>
                   <option value="Samsung">Samsung</option>
-                  <option value="Apple">Apple</option>
+                  <option value="iPhone">iPhone</option>
                   <option value="Xiaomi">Xiaomi</option>
                   <option value="Tecno">Tecno</option>
+                  <option value="Infinix">Infinix</option>
                   <option value="Google">Google</option>
                 </select>
 

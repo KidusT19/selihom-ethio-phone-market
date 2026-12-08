@@ -127,7 +127,7 @@ export default function SellPhonePage({ t, onBackToMarket }) {
               onChange={(e) => setForm({ ...form, brand: e.target.value })}
             >
               <option value="Samsung">Samsung</option>
-              <option value="Apple">Apple</option>
+              <option value="iPhone">iPhone</option>
               <option value="Xiaomi">Xiaomi</option>
               <option value="Tecno">Tecno</option>
               <option value="Infinix">Infinix</option>

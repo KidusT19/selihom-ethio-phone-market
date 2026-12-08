@@ -339,10 +339,12 @@ export default function AdminDashboard({ t, onListingsChanged }) {
                 onChange={(e) => setNewForm({ ...newForm, brand: e.target.value })}
               >
                 <option value="Samsung">Samsung</option>
-                <option value="Apple">Apple</option>
+                <option value="iPhone">iPhone</option>
                 <option value="Xiaomi">Xiaomi</option>
                 <option value="Tecno">Tecno</option>
+                <option value="Infinix">Infinix</option>
                 <option value="Google">Google</option>
+                <option value="Other">Other</option>
               </select>
             </div>
             <div className="field">
