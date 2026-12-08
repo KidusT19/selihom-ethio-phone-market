@@ -1,0 +1,272 @@
+{
+  "settings": {
+    "channelHandle": "@SuperPhoneMarket",
+    "adminHandle": "@super_adama_admin",
+    "adminPhone": "0981898606",
+    "city": "Adama",
+    "commissionRatePercent": 3
+  },
+  "listings": [
+    {
+      "id": "spm-54c23967",
+      "brand": "Other",
+      "model": "Wiko T10+",
+      "storage": "64 GB",
+      "ram": "4 GB",
+      "priceEtb": 7000,
+      "negotiable": false,
+      "tradeInAccepted": false,
+      "status": "available",
+      "conditionSummary": "Original Display",
+      "conditionChecks": {
+        "originalDisplay": false,
+        "biometricsOk": false,
+        "noRepairs": false,
+        "boxAndCharger": false,
+        "adminInspected": false
+      },
+      "batteryHealth": "",
+      "color": "",
+      "neighborhood": "Adama",
+      "description": "Wiko T10+",
+      "contactPhone": "0981898606",
+      "contactTelegram": "@super_adama_admin",
+      "images": [
+        "/uploads/phone-1796721856932-349095.jpg",
+        "/uploads/phone-1796721856939-499788.jpg"
+      ],
+      "sellerName": "Direct Stock",
+      "sellerPhone": "0981898606",
+      "commissionEtb": 0,
+      "telegramMessageId": null,
+      "views": 0,
+      "createdAt": "2026-12-08T09:24:16.957Z",
+      "updatedAt": "2026-12-08T09:24:16.957Z"
+    },
+    {
+      "id": "spm-98678ae4",
+      "brand": "iPhone",
+      "model": "iPhone 12",
+      "storage": "128 GB",
+      "ram": "4 GB",
+      "priceEtb": 42000,
+      "negotiable": false,
+      "tradeInAccepted": false,
+      "status": "available",
+      "conditionSummary": "Original Display",
+      "conditionChecks": {
+        "originalDisplay": false,
+        "biometricsOk": false,
+        "noRepairs": false,
+        "boxAndCharger": false,
+        "adminInspected": false
+      },
+      "batteryHealth": "",
+      "color": "",
+      "neighborhood": "Adama",
+      "description": "iphone 12",
+      "contactPhone": "0981898606",
+      "contactTelegram": "@super_adama_admin",
+      "images": [
+        "/uploads/phone-1796720377104-309131.jpg",
+        "/uploads/phone-1796720377113-854072.jpg"
+      ],
+      "sellerName": "Direct Stock",
+      "sellerPhone": "0981898606",
+      "commissionEtb": 0,
+      "telegramMessageId": null,
+      "views": 0,
+      "createdAt": "2026-12-08T08:59:37.148Z",
+      "updatedAt": "2026-12-08T08:59:37.148Z"
+    },
+    {
+      "id": "spm-d45b69d2",
+      "brand": "Samsung",
+      "model": "Samsung A16",
+      "storage": "128 GB",
+      "ram": "6 GB",
+      "priceEtb": 32000,
+      "negotiable": false,
+      "tradeInAccepted": false,
+      "status": "available",
+      "conditionSummary": "Original Display",
+      "conditionChecks": {
+        "originalDisplay": false,
+        "biometricsOk": false,
+        "noRepairs": false,
+        "boxAndCharger": false,
+        "adminInspected": false
+      },
+      "batteryHealth": "",
+      "color": "",
+      "neighborhood": "Adama",
+      "description": "Samsung A16\r\n128 / 6 GB\r\n32,000 ብር",
+      "contactPhone": "0981898606",
+      "contactTelegram": "@super_adama_admin",
+      "images": [
+        "/uploads/phone-1796715652283-903585.jpg",
+        "/uploads/phone-1796715652284-376016.jpg"
+      ],
+      "sellerName": "Direct Stock",
+      "sellerPhone": "0981898606",
+      "commissionEtb": 0,
+      "telegramMessageId": null,
+      "views": 0,
+      "createdAt": "2026-12-08T07:40:52.290Z",
+      "updatedAt": "2026-12-08T07:40:52.290Z"
+    },
+    {
+      "id": "spm-bf22f20d",
+      "brand": "iPhone",
+      "model": "iPhone 7+",
+      "storage": "32 GB",
+      "ram": "4 GB",
+      "priceEtb": 7000,
+      "negotiable": false,
+      "tradeInAccepted": false,
+      "status": "available",
+      "conditionSummary": "Original Display chnaged",
+      "conditionChecks": {
+        "originalDisplay": false,
+        "biometricsOk": false,
+        "noRepairs": false,
+        "boxAndCharger": false,
+        "adminInspected": false
+      },
+      "batteryHealth": "",
+      "color": "",
+      "neighborhood": "Adama",
+      "description": "32 GB / 100% \r\nSim locked \r\nScreen & Battery changed",
+      "contactPhone": "0981898606",
+      "contactTelegram": "@super_adama_admin",
+      "images": [
+        "/uploads/phone-1796715493007-567918.jpg",
+        "/uploads/phone-1796715493012-682201.jpg"
+      ],
+      "sellerName": "Direct Stock",
+      "sellerPhone": "0981898606",
+      "commissionEtb": 0,
+      "telegramMessageId": null,
+      "views": 0,
+      "createdAt": "2026-12-08T07:38:13.022Z",
+      "updatedAt": "2026-12-08T07:38:13.022Z"
+    },
+    {
+      "id": "spm-0a8386a7",
+      "brand": "Samsung",
+      "model": "Samsung A33 5G",
+      "storage": "128 GB",
+      "ram": "6 GB",
+      "priceEtb": 26500,
+      "negotiable": false,
+      "tradeInAccepted": false,
+      "status": "available",
+      "conditionSummary": "Original Display",
+      "conditionChecks": {
+        "originalDisplay": false,
+        "biometricsOk": false,
+        "noRepairs": false,
+        "boxAndCharger": false,
+        "adminInspected": false
+      },
+      "batteryHealth": "",
+      "color": "",
+      "neighborhood": "Adama",
+      "description": "samsung A33 5G",
+      "contactPhone": "0981898606",
+      "contactTelegram": "@super_adama_admin",
+      "images": [
+        "/uploads/phone-1796714106251-104219.jpg",
+        "/uploads/phone-1796714106251-475114.jpg"
+      ],
+      "sellerName": "Direct Stock",
+      "sellerPhone": "0981898606",
+      "commissionEtb": 0,
+      "telegramMessageId": null,
+      "views": 0,
+      "createdAt": "2026-12-08T07:15:06.266Z",
+      "updatedAt": "2026-12-08T07:15:06.266Z"
+    },
+    {
+      "id": "spm-ed5181d5",
+      "brand": "Samsung",
+      "model": "Samsung A10s",
+      "storage": "32 GB",
+      "ram": "2 GB",
+      "priceEtb": 7500,
+      "negotiable": false,
+      "tradeInAccepted": false,
+      "status": "available",
+      "conditionSummary": "Original Display",
+      "conditionChecks": {
+        "originalDisplay": false,
+        "biometricsOk": false,
+        "noRepairs": false,
+        "boxAndCharger": false,
+        "adminInspected": false
+      },
+      "batteryHealth": "",
+      "color": "",
+      "neighborhood": "Adama",
+      "description": "Samsung A10s\r\nslightly used",
+      "contactPhone": "0981898606",
+      "contactTelegram": "@super_adama_admin",
+      "images": [
+        "/uploads/phone-1796713043026-687796.jpg",
+        "/uploads/phone-1796713043039-838091.jpg"
+      ],
+      "sellerName": "Direct Stock",
+      "sellerPhone": "0981898606",
+      "commissionEtb": 0,
+      "telegramMessageId": null,
+      "views": 0,
+      "createdAt": "2026-12-08T06:57:23.049Z",
+      "updatedAt": "2026-12-08T06:57:23.049Z"
+    }
+  ],
+  "submissions": [
+    {
+      "id": "sub-demo-1",
+      "brand": "Samsung",
+      "model": "Samsung Galaxy A54 5G",
+      "storage": "128 GB",
+      "ram": "8 GB",
+      "askingPriceEtb": 33500,
+      "negotiable": true,
+      "tradeInAccepted": false,
+      "conditionSummary": "Original Display · Minor frame scratch",
+      "conditionChecks": {
+        "originalDisplay": true,
+        "biometricsOk": true,
+        "noRepairs": true,
+        "boxAndCharger": true
+      },
+      "batteryHealth": "93%",
+      "color": "Awesome Lime",
+      "neighborhood": "Adama (Dembela)",
+      "description": "Clean Galaxy A54 5G bought 8 months ago. Box included, no screen replacement.",
+      "sellerName": "Natnael A.",
+      "sellerPhone": "0912345678",
+      "sellerTelegram": "@natnael_adama",
+      "images": [
+        "/samples/samsung-a54.svg",
+        "/samples/samsung-a54-back.svg"
+      ],
+      "status": "pending",
+      "createdAt": "2026-12-07T16:15:30.004Z"
+    }
+  ],
+  "buyerRequests": [
+    {
+      "id": "req-demo-1",
+      "buyerName": "Saron M.",
+      "contact": "0919876543",
+      "desiredModel": "iPhone 13 Pro or 14",
+      "maxBudgetEtb": 65000,
+      "minStorage": "128 GB",
+      "notes": "Must have original screen and battery >85%. In Adama.",
+      "status": "matched",
+      "createdAt": "2026-12-07T15:00:30.004Z"
+    }
+  ]
+}

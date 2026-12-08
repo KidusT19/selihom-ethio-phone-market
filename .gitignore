@@ -2,7 +2,4 @@ node_modules/
 client/node_modules/
 client/dist/
 .env
-server/uploads/*
-!server/uploads/.gitkeep
-server/data/db.json
 *.log
