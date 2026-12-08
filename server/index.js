@@ -5,7 +5,7 @@ const fs = require('fs');
 const path = require('path');
 const multer = require('multer');
 
-const { readDb, writeDb, makeId } = require('./db');
+const store = require('./store');
 const { ensureSampleImages } = require('./samples');
 const { issueToken, revokeToken, requireAdmin } = require('./middleware/auth');
 const {
@@ -17,7 +17,8 @@ const {
 
 const USER_PORT = Number(process.env.PORT) || 4000;
 const ADMIN_PORT = Number(process.env.ADMIN_PORT) || 5000;
-const APP_MODE = process.env.APP_MODE || (process.env.RENDER ? 'combined' : 'both');
+const IS_VERCEL = Boolean(process.env.VERCEL);
+const APP_MODE = process.env.APP_MODE || (process.env.RENDER || IS_VERCEL ? 'combined' : 'both');
 const ADMIN_PATH = process.env.ADMIN_PATH || '/admin-portal';
 const ADMIN_PIN = process.env.ADMIN_PIN || '2026';
 const PUBLIC_BASE_URL = process.env.PUBLIC_BASE_URL || `http://localhost:${USER_PORT}`;
@@ -26,23 +27,16 @@ const UPLOADS_DIR = process.env.UPLOADS_DIR ? path.resolve(process.env.UPLOADS_D
 const SAMPLES_DIR = path.join(__dirname, 'public', 'samples');
 const CLIENT_DIST = path.join(__dirname, '..', 'client', 'dist');
 
-if (!fs.existsSync(UPLOADS_DIR)) {
-  fs.mkdirSync(UPLOADS_DIR, { recursive: true });
-}
-ensureSampleImages();
-
-const storage = multer.diskStorage({
-  destination: (_req, _file, cb) => cb(null, UPLOADS_DIR),
-  filename: (_req, file, cb) => {
-    const ext = path.extname(file.originalname || '').toLowerCase();
-    const safeExt = ['.jpg', '.jpeg', '.png', '.webp'].includes(ext) ? ext : '.jpg';
-    cb(null, `phone-${Date.now()}-${Math.round(Math.random() * 1e6)}${safeExt}`);
+if (!IS_VERCEL) {
+  if (!fs.existsSync(UPLOADS_DIR)) {
+    fs.mkdirSync(UPLOADS_DIR, { recursive: true });
   }
-});
+  ensureSampleImages();
+}
 
 const upload = multer({
-  storage,
-  limits: { fileSize: 5 * 1024 * 1024, files: 5 },
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 4 * 1024 * 1024, files: 5 },
   fileFilter: (_req, file, cb) => {
     if (/^image\/(jpeg|png|webp|jpg)$/.test(file.mimetype)) {
       cb(null, true);
@@ -68,102 +62,106 @@ function parsePositiveInt(val, fallback = 0) {
 }
 
 // ============================================================================
-// 1. PUBLIC USER SERVER (Port 4000) — NO Admin routes, NO Admin UI
+// 1. PUBLIC USER SERVER (Local Port 4000, or Combined App on Vercel/Render)
 // ============================================================================
 const userApp = express();
 userApp.use(cors());
 userApp.use(express.json({ limit: '4mb' }));
-userApp.use('/uploads', express.static(UPLOADS_DIR));
-userApp.use('/samples', express.static(SAMPLES_DIR));
+if (!IS_VERCEL) {
+  userApp.use('/uploads', express.static(UPLOADS_DIR));
+  userApp.use('/samples', express.static(SAMPLES_DIR));
+}
 
-userApp.get('/api/health', (_req, res) => {
-  const db = readDb();
+userApp.get('/api/health', async (_req, res) => {
+  const settings = await store.getSettings();
   res.json({
     ok: true,
-    mode: 'user',
-    settings: db.settings
+    mode: APP_MODE,
+    storage: store.isSupabaseConfigured() ? 'supabase' : 'local-json',
+    settings
   });
 });
 
-userApp.get('/api/listings', (req, res) => {
-  const db = readDb();
-  const {
-    status = 'all',
-    brand = 'all',
-    search = '',
-    storage: storageFilter = 'all',
-    minPrice,
-    maxPrice,
-    hideSold,
-    sort = 'newest'
-  } = req.query;
+userApp.get('/api/listings', async (req, res, next) => {
+  try {
+    const {
+      status = 'all',
+      brand = 'all',
+      search = '',
+      storage: storageFilter = 'all',
+      minPrice,
+      maxPrice,
+      hideSold,
+      sort = 'newest'
+    } = req.query;
 
-  let items = [...db.listings];
+    let items = [...(await store.getListings())];
+    const settings = await store.getSettings();
 
-  if (status !== 'all') {
-    items = items.filter((item) => item.status === status);
-  } else if (hideSold === 'true') {
-    items = items.filter((item) => item.status !== 'sold');
+    if (status !== 'all') {
+      items = items.filter((item) => item.status === status);
+    } else if (hideSold === 'true') {
+      items = items.filter((item) => item.status !== 'sold');
+    }
+
+    if (brand !== 'all') {
+      const b = String(brand).toLowerCase();
+      items = items.filter((item) => {
+        const itemBrand = item.brand.toLowerCase();
+        if (b === 'iphone' || b === 'apple') {
+          return itemBrand === 'iphone' || itemBrand === 'apple';
+        }
+        return itemBrand === b;
+      });
+    }
+
+    if (storageFilter !== 'all') {
+      items = items.filter((item) => item.storage.toLowerCase().includes(String(storageFilter).toLowerCase()));
+    }
+
+    const q = cleanText(search, 100).toLowerCase();
+    if (q) {
+      items = items.filter(
+        (item) =>
+          item.model.toLowerCase().includes(q) ||
+          item.brand.toLowerCase().includes(q) ||
+          item.description.toLowerCase().includes(q) ||
+          item.conditionSummary.toLowerCase().includes(q) ||
+          item.neighborhood.toLowerCase().includes(q)
+      );
+    }
+
+    const minP = minPrice ? parsePositiveInt(minPrice, 0) : 0;
+    const maxP = maxPrice ? parsePositiveInt(maxPrice, 0) : 0;
+    if (minP > 0) items = items.filter((item) => item.priceEtb >= minP);
+    if (maxP > 0) items = items.filter((item) => item.priceEtb <= maxP);
+
+    if (sort === 'price_asc') {
+      items.sort((a, b) => a.priceEtb - b.priceEtb);
+    } else if (sort === 'price_desc') {
+      items.sort((a, b) => b.priceEtb - a.priceEtb);
+    } else if (sort === 'popular') {
+      items.sort((a, b) => (b.views || 0) - (a.views || 0));
+    } else {
+      items.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+    }
+
+    const publicItems = items.map(({ sellerPhone, commissionEtb, ...pub }) => pub);
+    res.json({ listings: publicItems, settings });
+  } catch (err) {
+    next(err);
   }
-
-  if (brand !== 'all') {
-    const b = String(brand).toLowerCase();
-    items = items.filter((item) => {
-      const itemBrand = item.brand.toLowerCase();
-      if (b === 'iphone' || b === 'apple') {
-        return itemBrand === 'iphone' || itemBrand === 'apple';
-      }
-      return itemBrand === b;
-    });
-  }
-
-  if (storageFilter !== 'all') {
-    items = items.filter((item) => item.storage.toLowerCase().includes(String(storageFilter).toLowerCase()));
-  }
-
-  const q = cleanText(search, 100).toLowerCase();
-  if (q) {
-    items = items.filter(
-      (item) =>
-        item.model.toLowerCase().includes(q) ||
-        item.brand.toLowerCase().includes(q) ||
-        item.description.toLowerCase().includes(q) ||
-        item.conditionSummary.toLowerCase().includes(q) ||
-        item.neighborhood.toLowerCase().includes(q)
-    );
-  }
-
-  const minP = minPrice ? parsePositiveInt(minPrice, 0) : 0;
-  const maxP = maxPrice ? parsePositiveInt(maxPrice, 0) : 0;
-  if (minP > 0) items = items.filter((item) => item.priceEtb >= minP);
-  if (maxP > 0) items = items.filter((item) => item.priceEtb <= maxP);
-
-  if (sort === 'price_asc') {
-    items.sort((a, b) => a.priceEtb - b.priceEtb);
-  } else if (sort === 'price_desc') {
-    items.sort((a, b) => b.priceEtb - a.priceEtb);
-  } else if (sort === 'popular') {
-    items.sort((a, b) => (b.views || 0) - (a.views || 0));
-  } else {
-    items.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
-  }
-
-  const publicItems = items.map(({ sellerPhone, commissionEtb, ...pub }) => pub);
-  res.json({ listings: publicItems, settings: db.settings });
 });
 
-userApp.get('/api/listings/:id', (req, res) => {
-  const db = readDb();
-  const item = db.listings.find((l) => l.id === req.params.id);
-  if (!item) return res.status(404).json({ error: 'Phone listing not found.' });
-
-  if (req.query.trackView === '1') {
-    item.views = (item.views || 0) + 1;
-    writeDb(db);
+userApp.get('/api/listings/:id', async (req, res, next) => {
+  try {
+    const item = await store.getListingById(req.params.id, req.query.trackView === '1');
+    if (!item) return res.status(404).json({ error: 'Phone listing not found.' });
+    const { sellerPhone, commissionEtb, ...pub } = item;
+    res.json({ listing: pub });
+  } catch (err) {
+    next(err);
   }
-
-  const { sellerPhone, commissionEtb, ...pub } = item;
-  res.json({ listing: pub });
 });
 
 userApp.post('/api/submissions', upload.array('photos', 5), async (req, res) => {
@@ -179,7 +177,6 @@ userApp.post('/api/submissions', upload.array('photos', 5), async (req, res) => 
     const sellerTelegram = cleanText(body.sellerTelegram, 50);
     const neighborhood = cleanText(body.neighborhood, 80) || 'Adama';
     const description = cleanText(body.description, 600);
-    const uploadedUrls = (req.files || []).map((f) => `/uploads/${f.filename}`);
 
     if (!brand || !model || !storageCap || askingPriceEtb <= 0 || !sellerName || !sellerPhone || !description) {
       return res.status(400).json({
@@ -187,15 +184,15 @@ userApp.post('/api/submissions', upload.array('photos', 5), async (req, res) => 
       });
     }
 
-    if (uploadedUrls.length < 2) {
+    if ((req.files || []).length < 2) {
       return res.status(400).json({
         error: 'Please attach at least 2 photos of the phone.'
       });
     }
 
-    const db = readDb();
+    const uploadedUrls = await store.saveUploadedFiles(req.files || []);
     const submission = {
-      id: makeId('sub'),
+      id: store.makeId('sub'),
       brand,
       model,
       storage: storageCap,
@@ -222,9 +219,7 @@ userApp.post('/api/submissions', upload.array('photos', 5), async (req, res) => 
       createdAt: new Date().toISOString()
     };
 
-    db.submissions.unshift(submission);
-    writeDb(db);
-
+    await store.createSubmission(submission);
     const tgNotify = await notifyAdminNewSubmission(submission);
 
     res.status(201).json({
@@ -237,8 +232,7 @@ userApp.post('/api/submissions', upload.array('photos', 5), async (req, res) => 
   }
 });
 
-if (APP_MODE === 'both' && fs.existsSync(CLIENT_DIST)) {
-  // Block direct access to admin.html on the public user port
+if (APP_MODE === 'both' && !IS_VERCEL && fs.existsSync(CLIENT_DIST)) {
   userApp.get('/admin.html', (_req, res) => res.status(404).send('Not Found'));
   userApp.use(express.static(CLIENT_DIST, { index: 'index.html' }));
   userApp.get('*', (req, res, next) => {
@@ -249,7 +243,7 @@ if (APP_MODE === 'both' && fs.existsSync(CLIENT_DIST)) {
   });
 }
 
-if (APP_MODE === 'both') {
+if (APP_MODE === 'both' && !IS_VERCEL) {
   userApp.use((err, _req, res, _next) => {
     res.status(400).json({ error: err.message || 'Server error' });
   });
@@ -258,14 +252,13 @@ if (APP_MODE === 'both') {
 // ============================================================================
 // 2. ISOLATED ADMIN ROUTER & SERVER
 // ============================================================================
-const adminTarget = APP_MODE === 'combined' ? userApp : express();
+const adminApp = APP_MODE === 'combined' ? userApp : express();
 if (APP_MODE !== 'combined') {
-  adminTarget.use(cors());
-  adminTarget.use(express.json({ limit: '4mb' }));
-  adminTarget.use('/uploads', express.static(UPLOADS_DIR));
-  adminTarget.use('/samples', express.static(SAMPLES_DIR));
+  adminApp.use(cors());
+  adminApp.use(express.json({ limit: '4mb' }));
+  adminApp.use('/uploads', express.static(UPLOADS_DIR));
+  adminApp.use('/samples', express.static(SAMPLES_DIR));
 }
-const adminApp = adminTarget;
 
 adminApp.post('/api/admin/login', (req, res) => {
   const pin = String(req.body?.pin || '').trim();
@@ -283,57 +276,67 @@ adminApp.post('/api/admin/logout', (req, res) => {
   res.json({ ok: true });
 });
 
-adminApp.get('/api/admin/dashboard', requireAdmin, (_req, res) => {
-  const db = readDb();
-  const availableCount = db.listings.filter((l) => l.status === 'available').length;
-  const reservedCount = db.listings.filter((l) => l.status === 'reserved').length;
-  const soldListings = db.listings.filter((l) => l.status === 'sold');
-  const soldCount = soldListings.length;
-  const totalSoldVolumeEtb = soldListings.reduce((sum, l) => sum + (l.priceEtb || 0), 0);
-  const totalCommissionEtb = soldListings.reduce((sum, l) => sum + (l.commissionEtb || 0), 0);
-  const pendingSubmissionsCount = db.submissions.filter((s) => s.status === 'pending').length;
-  const openRequestsCount = (db.buyerRequests || []).filter((r) => r.status === 'open').length;
+adminApp.get('/api/admin/dashboard', requireAdmin, async (_req, res, next) => {
+  try {
+    const [listings, submissions, settings] = await Promise.all([
+      store.getListings(),
+      store.getSubmissions(),
+      store.getSettings()
+    ]);
 
-  res.json({
-    stats: {
-      availableCount,
-      reservedCount,
-      soldCount,
-      totalSoldVolumeEtb,
-      totalCommissionEtb,
-      pendingSubmissionsCount,
-      openRequestsCount
-    },
-    listings: db.listings,
-    submissions: db.submissions,
-    buyerRequests: db.buyerRequests || [],
-    settings: db.settings,
-    telegramConfigured: Boolean(process.env.TELEGRAM_BOT_TOKEN)
-  });
+    const availableCount = listings.filter((l) => l.status === 'available').length;
+    const reservedCount = listings.filter((l) => l.status === 'reserved').length;
+    const soldListings = listings.filter((l) => l.status === 'sold');
+    const soldCount = soldListings.length;
+    const totalSoldVolumeEtb = soldListings.reduce((sum, l) => sum + (l.priceEtb || 0), 0);
+    const totalCommissionEtb = soldListings.reduce((sum, l) => sum + (l.commissionEtb || 0), 0);
+    const pendingSubmissionsCount = submissions.filter((s) => s.status === 'pending').length;
+
+    res.json({
+      stats: {
+        availableCount,
+        reservedCount,
+        soldCount,
+        totalSoldVolumeEtb,
+        totalCommissionEtb,
+        pendingSubmissionsCount,
+        openRequestsCount: 0
+      },
+      listings,
+      submissions,
+      buyerRequests: [],
+      settings,
+      telegramConfigured: Boolean(process.env.TELEGRAM_BOT_TOKEN),
+      storage: store.isSupabaseConfigured() ? 'supabase' : 'local-json'
+    });
+  } catch (err) {
+    next(err);
+  }
 });
 
 adminApp.post('/api/admin/listings', requireAdmin, upload.array('photos', 5), async (req, res) => {
   try {
     const body = req.body || {};
-    const db = readDb();
+    const settings = await store.getSettings();
     const priceEtb = parsePositiveInt(body.priceEtb, 0);
     const model = cleanText(body.model, 80);
     const brand = cleanText(body.brand, 40);
     const description = cleanText(body.description, 600);
-    const uploadedUrls = (req.files || []).map((f) => `/uploads/${f.filename}`);
 
     if (!brand || !model || priceEtb <= 0 || !description) {
       return res.status(400).json({ error: 'Brand, model, price, and description are required.' });
     }
 
-    if (uploadedUrls.length < 2) {
+    if ((req.files || []).length < 2) {
       return res.status(400).json({ error: 'Please attach at least 2 photos for the post.' });
     }
+
+    const uploadedUrls = await store.saveUploadedFiles(req.files || []);
     const now = new Date().toISOString();
-    const rate = (db.settings.commissionRatePercent || 3) / 100;
+    const rate = (settings.commissionRatePercent || 3) / 100;
 
     const listing = {
-      id: makeId('spm'),
+      id: store.makeId('spm'),
       brand,
       model,
       storage: cleanText(body.storage, 25) || '128 GB',
@@ -354,11 +357,11 @@ adminApp.post('/api/admin/listings', requireAdmin, upload.array('photos', 5), as
       color: cleanText(body.color, 40),
       neighborhood: cleanText(body.neighborhood, 80) || 'Adama',
       description,
-      contactPhone: cleanText(body.contactPhone, 25) || db.settings.adminPhone,
-      contactTelegram: cleanText(body.contactTelegram, 50) || db.settings.adminHandle,
+      contactPhone: cleanText(body.contactPhone, 25) || settings.adminPhone,
+      contactTelegram: cleanText(body.contactTelegram, 50) || settings.adminHandle,
       images: uploadedUrls,
       sellerName: cleanText(body.sellerName, 60) || 'Direct Stock',
-      sellerPhone: cleanText(body.sellerPhone, 25) || db.settings.adminPhone,
+      sellerPhone: cleanText(body.sellerPhone, 25) || settings.adminPhone,
       commissionEtb: parsePositiveInt(body.commissionEtb, Math.round(priceEtb * rate)),
       telegramMessageId: null,
       views: 0,
@@ -375,8 +378,7 @@ adminApp.post('/api/admin/listings', requireAdmin, upload.array('photos', 5), as
       }
     }
 
-    db.listings.unshift(listing);
-    writeDb(db);
+    await store.createListing(listing);
 
     res.status(201).json({
       listing,
@@ -388,144 +390,161 @@ adminApp.post('/api/admin/listings', requireAdmin, upload.array('photos', 5), as
   }
 });
 
-adminApp.patch('/api/admin/listings/:id', requireAdmin, async (req, res) => {
-  const db = readDb();
-  const listing = db.listings.find((l) => l.id === req.params.id);
-  if (!listing) return res.status(404).json({ error: 'Listing not found.' });
+adminApp.patch('/api/admin/listings/:id', requireAdmin, async (req, res, next) => {
+  try {
+    const existing = await store.getListingById(req.params.id, false);
+    if (!existing) return res.status(404).json({ error: 'Listing not found.' });
 
-  const body = req.body || {};
-  if (body.status && ['available', 'reserved', 'sold'].includes(body.status)) {
-    listing.status = body.status;
-  }
-  if (body.priceEtb !== undefined) {
-    const newPrice = parsePositiveInt(body.priceEtb, listing.priceEtb);
-    if (newPrice > 0) listing.priceEtb = newPrice;
-  }
-  if (body.conditionSummary !== undefined) {
-    listing.conditionSummary = cleanText(body.conditionSummary, 140);
-  }
-  listing.updatedAt = new Date().toISOString();
-
-  let telegramResult = { synced: false };
-  if (listing.telegramMessageId) {
-    const updatedText = formatTelegramPost(listing, PUBLIC_BASE_URL);
-    telegramResult = await editTelegramMessage(listing.telegramMessageId, updatedText);
-  }
-
-  writeDb(db);
-  res.json({
-    listing,
-    telegramPreview: formatTelegramPost(listing, PUBLIC_BASE_URL),
-    telegramResult
-  });
-});
-
-adminApp.post('/api/admin/listings/:id/telegram-sync', requireAdmin, async (req, res) => {
-  const db = readDb();
-  const listing = db.listings.find((l) => l.id === req.params.id);
-  if (!listing) return res.status(404).json({ error: 'Listing not found.' });
-
-  const text = formatTelegramPost(listing, PUBLIC_BASE_URL);
-  let result;
-  if (listing.telegramMessageId) {
-    result = await editTelegramMessage(listing.telegramMessageId, text);
-  } else {
-    result = await sendTelegramMessage(text);
-    if (result.synced) {
-      listing.telegramMessageId = result.messageId;
-      writeDb(db);
+    const body = req.body || {};
+    const updates = { updatedAt: new Date().toISOString() };
+    if (body.status && ['available', 'reserved', 'sold'].includes(body.status)) {
+      updates.status = body.status;
     }
-  }
+    if (body.priceEtb !== undefined) {
+      const newPrice = parsePositiveInt(body.priceEtb, existing.priceEtb);
+      if (newPrice > 0) updates.priceEtb = newPrice;
+    }
+    if (body.conditionSummary !== undefined) {
+      updates.conditionSummary = cleanText(body.conditionSummary, 140);
+    }
 
-  res.json({ telegramPreview: text, telegramResult: result });
+    const listing = await store.updateListing(req.params.id, updates);
+
+    let telegramResult = { synced: false };
+    if (listing.telegramMessageId) {
+      const updatedText = formatTelegramPost(listing, PUBLIC_BASE_URL);
+      telegramResult = await editTelegramMessage(listing.telegramMessageId, updatedText);
+    }
+
+    res.json({
+      listing,
+      telegramPreview: formatTelegramPost(listing, PUBLIC_BASE_URL),
+      telegramResult
+    });
+  } catch (err) {
+    next(err);
+  }
 });
 
-adminApp.delete('/api/admin/listings/:id', requireAdmin, (req, res) => {
-  const db = readDb();
-  const idx = db.listings.findIndex((l) => l.id === req.params.id);
-  if (idx === -1) return res.status(404).json({ error: 'Listing not found.' });
-  db.listings.splice(idx, 1);
-  writeDb(db);
-  res.json({ ok: true });
-});
+adminApp.post('/api/admin/listings/:id/telegram-sync', requireAdmin, async (req, res, next) => {
+  try {
+    const listing = await store.getListingById(req.params.id, false);
+    if (!listing) return res.status(404).json({ error: 'Listing not found.' });
 
-adminApp.post('/api/admin/submissions/:id/approve', requireAdmin, async (req, res) => {
-  const db = readDb();
-  const sub = db.submissions.find((s) => s.id === req.params.id);
-  if (!sub) return res.status(404).json({ error: 'Submission not found.' });
-  if (sub.status === 'approved') {
-    return res.status(400).json({ error: 'Submission already approved.' });
-  }
-
-  const body = req.body || {};
-  const finalPrice = parsePositiveInt(body.priceEtb, sub.askingPriceEtb);
-  const rate = (db.settings.commissionRatePercent || 3) / 100;
-  const now = new Date().toISOString();
-
-  const listing = {
-    id: makeId('spm'),
-    brand: sub.brand,
-    model: cleanText(body.model, 80) || sub.model,
-    storage: sub.storage,
-    ram: sub.ram,
-    priceEtb: finalPrice > 0 ? finalPrice : sub.askingPriceEtb,
-    negotiable: body.negotiable !== undefined ? Boolean(body.negotiable) : sub.negotiable,
-    tradeInAccepted: body.tradeInAccepted !== undefined ? Boolean(body.tradeInAccepted) : sub.tradeInAccepted,
-    status: 'available',
-    conditionSummary: cleanText(body.conditionSummary, 140) || sub.conditionSummary,
-    conditionChecks: {
-      ...sub.conditionChecks,
-      adminInspected: Boolean(body.adminInspected)
-    },
-    batteryHealth: sub.batteryHealth,
-    color: sub.color,
-    neighborhood: sub.neighborhood,
-    description: cleanText(body.description, 600) || sub.description,
-    contactPhone: db.settings.adminPhone,
-    contactTelegram: db.settings.adminHandle,
-    images: sub.images,
-    sellerName: sub.sellerName,
-    sellerPhone: sub.sellerPhone,
-    commissionEtb: parsePositiveInt(body.commissionEtb, Math.round((finalPrice || sub.askingPriceEtb) * rate)),
-    telegramMessageId: null,
-    views: 0,
-    createdAt: now,
-    updatedAt: now
-  };
-
-  let telegramResult = { synced: false };
-  if (parseBool(body.publishToTelegram)) {
     const text = formatTelegramPost(listing, PUBLIC_BASE_URL);
-    telegramResult = await sendTelegramMessage(text);
-    if (telegramResult.synced) {
-      listing.telegramMessageId = telegramResult.messageId;
+    let result;
+    if (listing.telegramMessageId) {
+      result = await editTelegramMessage(listing.telegramMessageId, text);
+    } else {
+      result = await sendTelegramMessage(text);
+      if (result.synced) {
+        await store.updateListing(listing.id, { telegramMessageId: result.messageId });
+      }
     }
+
+    res.json({ telegramPreview: text, telegramResult: result });
+  } catch (err) {
+    next(err);
   }
-
-  sub.status = 'approved';
-  sub.publishedListingId = listing.id;
-  db.listings.unshift(listing);
-  writeDb(db);
-
-  res.status(201).json({
-    listing,
-    submission: sub,
-    telegramPreview: formatTelegramPost(listing, PUBLIC_BASE_URL),
-    telegramResult
-  });
 });
 
-adminApp.post('/api/admin/submissions/:id/reject', requireAdmin, (req, res) => {
-  const db = readDb();
-  const sub = db.submissions.find((s) => s.id === req.params.id);
-  if (!sub) return res.status(404).json({ error: 'Submission not found.' });
-  sub.status = 'rejected';
-  sub.adminNote = cleanText(req.body?.reason, 200);
-  writeDb(db);
-  res.json({ submission: sub });
+adminApp.delete('/api/admin/listings/:id', requireAdmin, async (req, res, next) => {
+  try {
+    const existing = await store.getListingById(req.params.id, false);
+    if (!existing) return res.status(404).json({ error: 'Listing not found.' });
+    await store.deleteListing(req.params.id);
+    res.json({ ok: true });
+  } catch (err) {
+    next(err);
+  }
 });
 
-if (fs.existsSync(CLIENT_DIST)) {
+adminApp.post('/api/admin/submissions/:id/approve', requireAdmin, async (req, res, next) => {
+  try {
+    const sub = await store.getSubmissionById(req.params.id);
+    if (!sub) return res.status(404).json({ error: 'Submission not found.' });
+    if (sub.status === 'approved') {
+      return res.status(400).json({ error: 'Submission already approved.' });
+    }
+
+    const settings = await store.getSettings();
+    const body = req.body || {};
+    const finalPrice = parsePositiveInt(body.priceEtb, sub.askingPriceEtb);
+    const rate = (settings.commissionRatePercent || 3) / 100;
+    const now = new Date().toISOString();
+
+    const listing = {
+      id: store.makeId('spm'),
+      brand: sub.brand,
+      model: cleanText(body.model, 80) || sub.model,
+      storage: sub.storage,
+      ram: sub.ram,
+      priceEtb: finalPrice > 0 ? finalPrice : sub.askingPriceEtb,
+      negotiable: body.negotiable !== undefined ? Boolean(body.negotiable) : sub.negotiable,
+      tradeInAccepted: body.tradeInAccepted !== undefined ? Boolean(body.tradeInAccepted) : sub.tradeInAccepted,
+      status: 'available',
+      conditionSummary: cleanText(body.conditionSummary, 140) || sub.conditionSummary,
+      conditionChecks: {
+        ...sub.conditionChecks,
+        adminInspected: Boolean(body.adminInspected)
+      },
+      batteryHealth: sub.batteryHealth,
+      color: sub.color,
+      neighborhood: sub.neighborhood,
+      description: cleanText(body.description, 600) || sub.description,
+      contactPhone: settings.adminPhone,
+      contactTelegram: settings.adminHandle,
+      images: sub.images,
+      sellerName: sub.sellerName,
+      sellerPhone: sub.sellerPhone,
+      commissionEtb: parsePositiveInt(body.commissionEtb, Math.round((finalPrice || sub.askingPriceEtb) * rate)),
+      telegramMessageId: null,
+      views: 0,
+      createdAt: now,
+      updatedAt: now
+    };
+
+    let telegramResult = { synced: false };
+    if (parseBool(body.publishToTelegram)) {
+      const text = formatTelegramPost(listing, PUBLIC_BASE_URL);
+      telegramResult = await sendTelegramMessage(text);
+      if (telegramResult.synced) {
+        listing.telegramMessageId = telegramResult.messageId;
+      }
+    }
+
+    await store.createListing(listing);
+    const updatedSub = await store.updateSubmission(sub.id, {
+      status: 'approved',
+      publishedListingId: listing.id
+    });
+
+    res.status(201).json({
+      listing,
+      submission: updatedSub,
+      telegramPreview: formatTelegramPost(listing, PUBLIC_BASE_URL),
+      telegramResult
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+adminApp.post('/api/admin/submissions/:id/reject', requireAdmin, async (req, res, next) => {
+  try {
+    const sub = await store.getSubmissionById(req.params.id);
+    if (!sub) return res.status(404).json({ error: 'Submission not found.' });
+    const updated = await store.updateSubmission(sub.id, {
+      status: 'rejected',
+      adminNote: cleanText(req.body?.reason, 200)
+    });
+    res.json({ submission: updated });
+  } catch (err) {
+    next(err);
+  }
+});
+
+if (!IS_VERCEL && fs.existsSync(CLIENT_DIST)) {
   if (APP_MODE === 'combined') {
     adminApp.get('/admin.html', (_req, res) => res.status(404).send('Not Found'));
     adminApp.get([ADMIN_PATH, `${ADMIN_PATH}/*`], (_req, res) => {
@@ -539,7 +558,6 @@ if (fs.existsSync(CLIENT_DIST)) {
       res.sendFile(path.join(CLIENT_DIST, 'index.html'));
     });
   } else {
-    // Serve admin.html as the root index on ADMIN_PORT (5000)
     adminApp.get('/', (_req, res) => {
       res.sendFile(path.join(CLIENT_DIST, 'admin.html'));
     });
@@ -554,19 +572,23 @@ if (fs.existsSync(CLIENT_DIST)) {
 }
 
 adminApp.use((err, _req, res, _next) => {
-  res.status(400).json({ error: err.message || 'Admin server error' });
+  res.status(400).json({ error: err.message || 'Server error' });
 });
 
-if (APP_MODE === 'combined') {
-  userApp.listen(USER_PORT, () => {
-    console.log(`Super Phone Market running on port ${USER_PORT} (Store: / | Admin: ${ADMIN_PATH})`);
-  });
-} else {
-  userApp.listen(USER_PORT, () => {
-    console.log(`User Storefront running on http://localhost:${USER_PORT}`);
-  });
+if (require.main === module) {
+  if (APP_MODE === 'combined') {
+    userApp.listen(USER_PORT, () => {
+      console.log(`Super Phone Market running on port ${USER_PORT} (Store: / | Admin: ${ADMIN_PATH})`);
+    });
+  } else {
+    userApp.listen(USER_PORT, () => {
+      console.log(`User Storefront running on http://localhost:${USER_PORT}`);
+    });
 
-  adminApp.listen(ADMIN_PORT, () => {
-    console.log(`Isolated Admin Server running on http://localhost:${ADMIN_PORT}`);
-  });
+    adminApp.listen(ADMIN_PORT, () => {
+      console.log(`Isolated Admin Server running on http://localhost:${ADMIN_PORT}`);
+    });
+  }
 }
+
+module.exports = userApp;

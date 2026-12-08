@@ -23,7 +23,18 @@ npm start
 - **Public Buyer & Seller Storefront**: `http://localhost:4000/` (no admin UI or admin API)
 - **Isolated Admin Panel (separate port)**: `http://localhost:5000/` (Demo PIN: `2026`)
 
-## Deploy to Render (Free Test Hosting)
+## Deploy to Vercel + Supabase (Recommended)
+1. Create a free project on [Supabase](https://supabase.com) and run [`supabase/schema.sql`](supabase/schema.sql) in the **SQL Editor**.
+2. On [Vercel](https://vercel.com), import **`KidusT19/selihom-ethio-phone-market`** and add these **Environment Variables**:
+   - `SUPABASE_URL` (from Supabase Project Settings → API)
+   - `SUPABASE_SERVICE_ROLE_KEY` (from Supabase Project Settings → API)
+   - `ADMIN_PIN` (e.g. `2026`)
+   - `ADMIN_TOKEN_SECRET` (any long random string)
+3. Deploy! Your live URLs:
+   - **Storefront:** `https://<your-app>.vercel.app/`
+   - **Admin Panel:** `https://<your-app>.vercel.app/admin-portal`
+
+## Deploy to Render (Alternative)
 1. Push to GitHub (`render.yaml` is included).
 2. On [Render](https://render.com), click **New + -> Blueprint** (or **Web Service**) and connect `KidusT19/selihom-ethio-phone-market`.
 3. Once live:
