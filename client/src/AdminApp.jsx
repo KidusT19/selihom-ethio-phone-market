@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
-import { ExternalLink, Languages, ShieldCheck } from 'lucide-react';
+import { ExternalLink, Languages } from 'lucide-react';
 import { TRANSLATIONS } from './i18n';
 import AdminDashboard from './components/AdminDashboard';
+import BrandLogo from './components/BrandLogo';
 
 export default function AdminApp() {
   const [lang, setLang] = useState('en');
@@ -18,12 +19,15 @@ export default function AdminApp() {
       <header className="site-header">
         <div className="container header-inner">
           <div className="brand-btn" style={{ cursor: 'default' }}>
-            <span className="brand-mark" aria-hidden="true">
-              <ShieldCheck size={20} />
-            </span>
-            <span>
-              <span className="brand-title">{t.brandName} · {t.adminTitle}</span>
-              <span className="brand-sub">Isolated Admin Server (Port {window.location.port || '5000'})</span>
+            <BrandLogo size={46} />
+            <span className="brand-text-group">
+              <span className="brand-title">
+                Super Phone <span className="brand-title-accent">Market</span>
+              </span>
+              <span className="brand-sub">
+                <span className="brand-live-dot" aria-hidden="true" />
+                {t.adminTitle} · Port {window.location.port || '5000'}
+              </span>
             </span>
           </div>
 

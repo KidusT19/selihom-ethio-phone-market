@@ -1,4 +1,5 @@
-import { Bell, Languages, Smartphone, Store } from 'lucide-react';
+import { Bell, Languages, Store } from 'lucide-react';
+import BrandLogo from './BrandLogo';
 
 export default function Header({
   t,
@@ -17,12 +18,15 @@ export default function Header({
           className="brand-btn"
           onClick={() => onNavigate('market')}
         >
-          <span className="brand-mark" aria-hidden="true">
-            <Smartphone size={20} />
-          </span>
-          <span>
-            <span className="brand-title">{t.brandName}</span>
-            <span className="brand-sub">{t.channelTag}</span>
+          <BrandLogo size={46} />
+          <span className="brand-text-group">
+            <span className="brand-title">
+              Super Phone <span className="brand-title-accent">Market</span>
+            </span>
+            <span className="brand-sub">
+              <span className="brand-live-dot" aria-hidden="true" />
+              {t.channelTag}
+            </span>
           </span>
         </button>
 
