@@ -17,10 +17,12 @@ const {
 
 const USER_PORT = Number(process.env.PORT) || 4000;
 const ADMIN_PORT = Number(process.env.ADMIN_PORT) || 5000;
+const APP_MODE = process.env.APP_MODE || (process.env.RENDER ? 'combined' : 'both');
+const ADMIN_PATH = process.env.ADMIN_PATH || '/admin-portal';
 const ADMIN_PIN = process.env.ADMIN_PIN || '2026';
 const PUBLIC_BASE_URL = process.env.PUBLIC_BASE_URL || `http://localhost:${USER_PORT}`;
 
-const UPLOADS_DIR = path.join(__dirname, 'uploads');
+const UPLOADS_DIR = process.env.UPLOADS_DIR ? path.resolve(process.env.UPLOADS_DIR) : path.join(__dirname, 'uploads');
 const SAMPLES_DIR = path.join(__dirname, 'public', 'samples');
 const CLIENT_DIST = path.join(__dirname, '..', 'client', 'dist');
 
@@ -235,7 +237,7 @@ userApp.post('/api/submissions', upload.array('photos', 5), async (req, res) => 
   }
 });
 
-if (fs.existsSync(CLIENT_DIST)) {
+if (APP_MODE === 'both' && fs.existsSync(CLIENT_DIST)) {
   // Block direct access to admin.html on the public user port
   userApp.get('/admin.html', (_req, res) => res.status(404).send('Not Found'));
   userApp.use(express.static(CLIENT_DIST, { index: 'index.html' }));
@@ -247,18 +249,23 @@ if (fs.existsSync(CLIENT_DIST)) {
   });
 }
 
-userApp.use((err, _req, res, _next) => {
-  res.status(400).json({ error: err.message || 'Server error' });
-});
+if (APP_MODE === 'both') {
+  userApp.use((err, _req, res, _next) => {
+    res.status(400).json({ error: err.message || 'Server error' });
+  });
+}
 
 // ============================================================================
-// 2. ISOLATED ADMIN SERVER (Port 5000) — Dedicated Admin Panel & Admin API
+// 2. ISOLATED ADMIN ROUTER & SERVER
 // ============================================================================
-const adminApp = express();
-adminApp.use(cors());
-adminApp.use(express.json({ limit: '4mb' }));
-adminApp.use('/uploads', express.static(UPLOADS_DIR));
-adminApp.use('/samples', express.static(SAMPLES_DIR));
+const adminTarget = APP_MODE === 'combined' ? userApp : express();
+if (APP_MODE !== 'combined') {
+  adminTarget.use(cors());
+  adminTarget.use(express.json({ limit: '4mb' }));
+  adminTarget.use('/uploads', express.static(UPLOADS_DIR));
+  adminTarget.use('/samples', express.static(SAMPLES_DIR));
+}
+const adminApp = adminTarget;
 
 adminApp.post('/api/admin/login', (req, res) => {
   const pin = String(req.body?.pin || '').trim();
@@ -519,27 +526,47 @@ adminApp.post('/api/admin/submissions/:id/reject', requireAdmin, (req, res) => {
 });
 
 if (fs.existsSync(CLIENT_DIST)) {
-  // Serve admin.html as the root index on ADMIN_PORT (5000)
-  adminApp.get('/', (_req, res) => {
-    res.sendFile(path.join(CLIENT_DIST, 'admin.html'));
-  });
-  adminApp.use(express.static(CLIENT_DIST, { index: false }));
-  adminApp.get('*', (req, res, next) => {
-    if (req.path.startsWith('/api') || req.path.startsWith('/uploads') || req.path.startsWith('/samples')) {
-      return next();
-    }
-    res.sendFile(path.join(CLIENT_DIST, 'admin.html'));
-  });
+  if (APP_MODE === 'combined') {
+    adminApp.get('/admin.html', (_req, res) => res.status(404).send('Not Found'));
+    adminApp.get([ADMIN_PATH, `${ADMIN_PATH}/*`], (_req, res) => {
+      res.sendFile(path.join(CLIENT_DIST, 'admin.html'));
+    });
+    adminApp.use(express.static(CLIENT_DIST, { index: 'index.html' }));
+    adminApp.get('*', (req, res, next) => {
+      if (req.path.startsWith('/api') || req.path.startsWith('/uploads') || req.path.startsWith('/samples')) {
+        return next();
+      }
+      res.sendFile(path.join(CLIENT_DIST, 'index.html'));
+    });
+  } else {
+    // Serve admin.html as the root index on ADMIN_PORT (5000)
+    adminApp.get('/', (_req, res) => {
+      res.sendFile(path.join(CLIENT_DIST, 'admin.html'));
+    });
+    adminApp.use(express.static(CLIENT_DIST, { index: false }));
+    adminApp.get('*', (req, res, next) => {
+      if (req.path.startsWith('/api') || req.path.startsWith('/uploads') || req.path.startsWith('/samples')) {
+        return next();
+      }
+      res.sendFile(path.join(CLIENT_DIST, 'admin.html'));
+    });
+  }
 }
 
 adminApp.use((err, _req, res, _next) => {
   res.status(400).json({ error: err.message || 'Admin server error' });
 });
 
-userApp.listen(USER_PORT, () => {
-  console.log(`User Storefront running on http://localhost:${USER_PORT}`);
-});
+if (APP_MODE === 'combined') {
+  userApp.listen(USER_PORT, () => {
+    console.log(`Super Phone Market running on port ${USER_PORT} (Store: / | Admin: ${ADMIN_PATH})`);
+  });
+} else {
+  userApp.listen(USER_PORT, () => {
+    console.log(`User Storefront running on http://localhost:${USER_PORT}`);
+  });
 
-adminApp.listen(ADMIN_PORT, () => {
-  console.log(`Isolated Admin Server running on http://localhost:${ADMIN_PORT}`);
-});
+  adminApp.listen(ADMIN_PORT, () => {
+    console.log(`Isolated Admin Server running on http://localhost:${ADMIN_PORT}`);
+  });
+}

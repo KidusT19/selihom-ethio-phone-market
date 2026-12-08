@@ -22,3 +22,10 @@ npm start
 ```
 - **Public Buyer & Seller Storefront**: `http://localhost:4000/` (no admin UI or admin API)
 - **Isolated Admin Panel (separate port)**: `http://localhost:5000/` (Demo PIN: `2026`)
+
+## Deploy to Render (Free Test Hosting)
+1. Push to GitHub (`render.yaml` is included).
+2. On [Render](https://render.com), click **New + -> Blueprint** (or **Web Service**) and connect `KidusT19/selihom-ethio-phone-market`.
+3. Once live:
+   - User Storefront: `https://<your-app>.onrender.com/`
+   - Admin Panel: `https://<your-app>.onrender.com/admin-portal` (PIN `2026`, configurable via `ADMIN_PIN` & `ADMIN_PATH` in Render Environment Variables)

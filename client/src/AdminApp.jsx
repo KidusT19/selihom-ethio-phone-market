@@ -12,7 +12,10 @@ export default function AdminApp() {
     document.documentElement.lang = lang;
   }, [lang]);
 
-  const storeUrl = `${window.location.protocol}//${window.location.hostname}:4000`;
+  const storeUrl =
+    window.location.port === '5000'
+      ? `${window.location.protocol}//${window.location.hostname}:4000`
+      : '/';
 
   return (
     <>
