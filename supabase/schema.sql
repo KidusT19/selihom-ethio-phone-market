@@ -53,6 +53,11 @@ create table if not exists public.submissions (
   created_at timestamptz not null default now()
 );
 
+-- Ensure backend service_role has table access while RLS remains enabled
+grant usage on schema public to service_role;
+grant select, insert, update, delete on table public.listings to service_role;
+grant select, insert, update, delete on table public.submissions to service_role;
+
 -- Public storage bucket for phone photos
 insert into storage.buckets (id, name, public)
 values ('phone-photos', 'phone-photos', true)
