@@ -149,7 +149,6 @@ function mapSubmissionToRow(sub) {
 let seededChecked = false;
 async function ensureSeededSupabase() {
   if (seededChecked || !isSupabaseConfigured()) return;
-  seededChecked = true;
   const supabase = getSupabase();
 
   try {
@@ -162,15 +161,27 @@ async function ensureSeededSupabase() {
     .from('listings')
     .select('*', { count: 'exact', head: true });
 
-  if (!error && count === 0) {
+  if (error) {
+    throw new Error(error.message);
+  }
+
+  if (count === 0) {
     const localDb = readDb();
     if (localDb.listings?.length) {
-      await supabase.from('listings').insert(localDb.listings.map(mapListingToRow));
+      const { error: listErr } = await supabase
+        .from('listings')
+        .upsert(localDb.listings.map(mapListingToRow), { onConflict: 'id', ignoreDuplicates: true });
+      if (listErr) throw new Error(listErr.message);
     }
     if (localDb.submissions?.length) {
-      await supabase.from('submissions').insert(localDb.submissions.map(mapSubmissionToRow));
+      const { error: subErr } = await supabase
+        .from('submissions')
+        .upsert(localDb.submissions.map(mapSubmissionToRow), { onConflict: 'id', ignoreDuplicates: true });
+      if (subErr) throw new Error(subErr.message);
     }
   }
+
+  seededChecked = true;
 }
 
 async function saveUploadedFiles(files = []) {

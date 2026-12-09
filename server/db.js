@@ -290,11 +290,18 @@ function ensureTwoPhotos(item) {
 }
 
 function readDb() {
-  ensureDir(DATA_DIR);
   if (!fs.existsSync(DB_PATH)) {
-    const seed = createSeedData();
-    writeDb(seed);
-    return seed;
+    try {
+      const bundled = require('./data/db.json');
+      return JSON.parse(JSON.stringify(bundled));
+    } catch {
+      const seed = createSeedData();
+      if (!process.env.VERCEL) {
+        ensureDir(DATA_DIR);
+        writeDb(seed);
+      }
+      return seed;
+    }
   }
   const raw = fs.readFileSync(DB_PATH, 'utf8');
   const data = JSON.parse(raw);
@@ -305,7 +312,7 @@ function readDb() {
   for (const sub of data.submissions || []) {
     if (ensureTwoPhotos(sub)) updated = true;
   }
-  if (updated) writeDb(data);
+  if (updated && !process.env.VERCEL) writeDb(data);
   return data;
 }
 
