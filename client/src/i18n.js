@@ -4,7 +4,7 @@ export const TRANSLATIONS = {
     channelTag: '@SuperPhoneMarket · Adama',
     navMarket: 'Phones',
     notifications: 'Notifications',
-    noNotifications: 'No updates yet.',
+    noNotifications: 'No new notifications.',
     navSell: 'Sell Phone',
     navAdmin: 'Admin',
     heroTitle: 'Buy & Sell Phones in Adama',

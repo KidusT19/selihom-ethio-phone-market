@@ -69,7 +69,17 @@ export default function App() {
     }
   }, [listings]);
 
+  function markSeen(keys) {
+    if (!keys.length) return;
+    setSeenKeys((prev) => {
+      const next = Array.from(new Set([...prev, ...keys]));
+      localStorage.setItem(SEEN_NOTIFS_KEY, JSON.stringify(next));
+      return next;
+    });
+  }
+
   function openPhoneDetail(phone) {
+    markSeen([`${phone.id}:${phone.status}`]);
     setSelectedPhone(phone);
     const url = new URL(window.location.href);
     url.searchParams.set('phone', phone.id);
@@ -98,26 +108,26 @@ export default function App() {
     };
   }, [loadPhones]);
 
-  const notifications = useMemo(() => {
+  const unreadNotifications = useMemo(() => {
     return [...listings]
       .sort((a, b) => new Date(b.updatedAt || b.createdAt) - new Date(a.updatedAt || a.createdAt))
-      .slice(0, 6)
       .map((phone) => ({
         key: `${phone.id}:${phone.status}`,
         phone
-      }));
-  }, [listings]);
+      }))
+      .filter((n) => !seenKeys.includes(n.key))
+      .slice(0, 10);
+  }, [listings, seenKeys]);
 
-  const unreadCount = useMemo(
-    () => notifications.filter((n) => !seenKeys.includes(n.key)).length,
-    [notifications, seenKeys]
-  );
+  const unreadCount = unreadNotifications.length;
 
   function openNotifications() {
     setNotifOpen(true);
-    const allKeys = Array.from(new Set([...seenKeys, ...notifications.map((n) => n.key)]));
-    setSeenKeys(allKeys);
-    localStorage.setItem(SEEN_NOTIFS_KEY, JSON.stringify(allKeys));
+  }
+
+  function closeNotifications() {
+    setNotifOpen(false);
+    markSeen(unreadNotifications.map((n) => n.key));
   }
 
   function resetFilters() {
@@ -257,14 +267,14 @@ export default function App() {
 
       <ModalDialog
         open={notifOpen}
-        onClose={() => setNotifOpen(false)}
+        onClose={closeNotifications}
         title={t.notifications}
       >
-        {notifications.length === 0 ? (
-          <p>{t.noNotifications}</p>
+        {unreadNotifications.length === 0 ? (
+          <p style={{ margin: 0, color: 'var(--ink-muted)' }}>{t.noNotifications}</p>
         ) : (
           <div className="notif-list">
-            {notifications.map(({ key, phone }) => {
+            {unreadNotifications.map(({ key, phone }) => {
               const statusLabel =
                 phone.status === 'sold'
                   ? t.sold
@@ -283,7 +293,7 @@ export default function App() {
                   type="button"
                   className="notif-item"
                   onClick={() => {
-                    setNotifOpen(false);
+                    closeNotifications();
                     openPhoneDetail(phone);
                   }}
                 >
