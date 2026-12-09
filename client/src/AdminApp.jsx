@@ -1,16 +1,38 @@
 import { useEffect, useState } from 'react';
-import { ExternalLink, Languages } from 'lucide-react';
+import { Download, ExternalLink, Languages } from 'lucide-react';
 import { TRANSLATIONS } from './i18n';
 import AdminDashboard from './components/AdminDashboard';
 import BrandLogo from './components/BrandLogo';
 
 export default function AdminApp() {
   const [lang, setLang] = useState('en');
+  const [installPrompt, setInstallPrompt] = useState(null);
   const t = TRANSLATIONS[lang];
 
   useEffect(() => {
     document.documentElement.lang = lang;
   }, [lang]);
+
+  useEffect(() => {
+    const onBeforeInstall = (e) => {
+      e.preventDefault();
+      setInstallPrompt(e);
+    };
+    const onInstalled = () => setInstallPrompt(null);
+    window.addEventListener('beforeinstallprompt', onBeforeInstall);
+    window.addEventListener('appinstalled', onInstalled);
+    return () => {
+      window.removeEventListener('beforeinstallprompt', onBeforeInstall);
+      window.removeEventListener('appinstalled', onInstalled);
+    };
+  }, []);
+
+  async function handleInstall() {
+    if (!installPrompt) return;
+    installPrompt.prompt();
+    const choice = await installPrompt.userChoice.catch(() => null);
+    if (choice?.outcome === 'accepted') setInstallPrompt(null);
+  }
 
   const storeUrl =
     window.location.port === '5000'
@@ -35,6 +57,12 @@ export default function AdminApp() {
           </div>
 
           <div className="header-nav">
+            {installPrompt && (
+              <button type="button" className="btn btn-primary btn-sm" onClick={handleInstall}>
+                <Download size={15} />
+                {t.installApp}
+              </button>
+            )}
             <a className="btn btn-outline btn-sm" href={storeUrl} target="_blank" rel="noreferrer">
               <ExternalLink size={15} />
               Open User Store

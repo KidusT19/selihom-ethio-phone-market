@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { PlusCircle, Search, Send } from 'lucide-react';
+import { Download, PlusCircle, Search, Send } from 'lucide-react';
 import { fetchListings } from './api';
 import { TRANSLATIONS, formatBirr, formatPostDate } from './i18n';
 import Header from './components/Header';
@@ -23,6 +23,7 @@ export default function App() {
   const [availableOnly, setAvailableOnly] = useState(false);
   const [selectedPhone, setSelectedPhone] = useState(null);
   const [notifOpen, setNotifOpen] = useState(false);
+  const [installPrompt, setInstallPrompt] = useState(null);
   const [seenKeys, setSeenKeys] = useState(() => {
     try {
       return JSON.parse(localStorage.getItem(SEEN_NOTIFS_KEY) || '[]');
@@ -36,6 +37,27 @@ export default function App() {
   useEffect(() => {
     document.documentElement.lang = lang;
   }, [lang]);
+
+  useEffect(() => {
+    const onBeforeInstall = (e) => {
+      e.preventDefault();
+      setInstallPrompt(e);
+    };
+    const onInstalled = () => setInstallPrompt(null);
+    window.addEventListener('beforeinstallprompt', onBeforeInstall);
+    window.addEventListener('appinstalled', onInstalled);
+    return () => {
+      window.removeEventListener('beforeinstallprompt', onBeforeInstall);
+      window.removeEventListener('appinstalled', onInstalled);
+    };
+  }, []);
+
+  async function handleInstallApp() {
+    if (!installPrompt) return;
+    installPrompt.prompt();
+    const choice = await installPrompt.userChoice.catch(() => null);
+    if (choice?.outcome === 'accepted') setInstallPrompt(null);
+  }
 
   const loadPhones = useCallback(async () => {
     setLoading(true);
@@ -167,6 +189,12 @@ export default function App() {
                 <Send size={16} />
                 {t.channelCta}
               </a>
+              {installPrompt && (
+                <button type="button" className="btn btn-primary" onClick={handleInstallApp}>
+                  <Download size={16} />
+                  {t.installApp}
+                </button>
+              )}
             </div>
           </div>
         </section>

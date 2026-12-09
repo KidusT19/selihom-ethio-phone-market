@@ -12,6 +12,9 @@
     { "source": "/api/(.*)", "destination": "/api" },
     { "source": "/admin-portal", "destination": "/admin.html" },
     { "source": "/admin-portal/(.*)", "destination": "/admin.html" },
-    { "source": "/((?!api(?:/|$)|assets/|samples/|uploads/|logo\\.svg|favicon\\.ico).*)", "destination": "/index.html" }
+    {
+      "source": "/((?!api(?:/|$)|assets/|samples/|uploads/|icons/|manifest\\.webmanifest|admin-manifest\\.webmanifest|sw\\.js|logo\\.svg|favicon\\.ico).*)",
+      "destination": "/index.html"
+    }
   ]
 }
