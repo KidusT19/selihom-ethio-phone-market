@@ -400,12 +400,31 @@ adminApp.patch('/api/admin/listings/:id', requireAdmin, async (req, res, next) =
     if (body.status && ['available', 'reserved', 'sold'].includes(body.status)) {
       updates.status = body.status;
     }
+    if (body.brand !== undefined) {
+      const b = cleanText(body.brand, 40);
+      if (b) updates.brand = b;
+    }
+    if (body.model !== undefined) {
+      const m = cleanText(body.model, 80);
+      if (m) updates.model = m;
+    }
+    if (body.storage !== undefined) {
+      const s = cleanText(body.storage, 25);
+      if (s) updates.storage = s;
+    }
+    if (body.ram !== undefined) {
+      const r = cleanText(body.ram, 25);
+      if (r) updates.ram = r;
+    }
     if (body.priceEtb !== undefined) {
       const newPrice = parsePositiveInt(body.priceEtb, existing.priceEtb);
       if (newPrice > 0) updates.priceEtb = newPrice;
     }
     if (body.conditionSummary !== undefined) {
       updates.conditionSummary = cleanText(body.conditionSummary, 140);
+    }
+    if (body.description !== undefined) {
+      updates.description = cleanText(body.description, 600);
     }
 
     const listing = await store.updateListing(req.params.id, updates);

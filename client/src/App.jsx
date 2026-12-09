@@ -19,6 +19,7 @@ export default function App() {
 
   const [search, setSearch] = useState('');
   const [brand, setBrand] = useState('all');
+  const [sort, setSort] = useState('newest');
   const [availableOnly, setAvailableOnly] = useState(false);
   const [selectedPhone, setSelectedPhone] = useState(null);
   const [notifOpen, setNotifOpen] = useState(false);
@@ -43,6 +44,7 @@ export default function App() {
       const res = await fetchListings({
         search,
         brand,
+        sort,
         status: availableOnly ? 'available' : 'all'
       });
       setListings(res.listings || []);
@@ -51,11 +53,35 @@ export default function App() {
     } finally {
       setLoading(false);
     }
-  }, [search, brand, availableOnly]);
+  }, [search, brand, sort, availableOnly]);
 
   useEffect(() => {
     loadPhones();
   }, [loadPhones]);
+
+  // Open direct share link /?phone=<id> automatically
+  useEffect(() => {
+    if (!listings.length) return;
+    const phoneId = new URLSearchParams(window.location.search).get('phone');
+    if (phoneId) {
+      const match = listings.find((l) => l.id === phoneId);
+      if (match) setSelectedPhone(match);
+    }
+  }, [listings]);
+
+  function openPhoneDetail(phone) {
+    setSelectedPhone(phone);
+    const url = new URL(window.location.href);
+    url.searchParams.set('phone', phone.id);
+    window.history.replaceState({}, '', url);
+  }
+
+  function closePhoneDetail() {
+    setSelectedPhone(null);
+    const url = new URL(window.location.href);
+    url.searchParams.delete('phone');
+    window.history.replaceState({}, '', url);
+  }
 
   // Auto-refresh when returning from the Admin tab so new posts appear immediately
   useEffect(() => {
@@ -97,6 +123,7 @@ export default function App() {
   function resetFilters() {
     setSearch('');
     setBrand('all');
+    setSort('newest');
     setAvailableOnly(false);
   }
 
@@ -166,6 +193,16 @@ export default function App() {
                   <option value="Google">Google</option>
                 </select>
 
+                <select
+                  aria-label="Sort phones"
+                  value={sort}
+                  onChange={(e) => setSort(e.target.value)}
+                >
+                  <option value="newest">{t.sortNewest}</option>
+                  <option value="price_asc">{t.sortPriceAsc}</option>
+                  <option value="price_desc">{t.sortPriceDesc}</option>
+                </select>
+
                 <button
                   type="button"
                   className="chip-toggle"
@@ -199,7 +236,7 @@ export default function App() {
                     key={phone.id}
                     phone={phone}
                     t={t}
-                    onInspect={setSelectedPhone}
+                    onInspect={openPhoneDetail}
                   />
                 ))}
               </div>
@@ -214,7 +251,7 @@ export default function App() {
 
       <PhoneDetailDialog
         phone={selectedPhone}
-        onClose={() => setSelectedPhone(null)}
+        onClose={closePhoneDetail}
         t={t}
       />
 
@@ -247,7 +284,7 @@ export default function App() {
                   className="notif-item"
                   onClick={() => {
                     setNotifOpen(false);
-                    setSelectedPhone(phone);
+                    openPhoneDetail(phone);
                   }}
                 >
                   <img

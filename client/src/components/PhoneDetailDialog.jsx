@@ -1,13 +1,17 @@
 import { useEffect, useState } from 'react';
-import { Calendar, MapPin, PhoneCall, Send } from 'lucide-react';
+import { Calendar, Check, Copy, MapPin, PhoneCall, Send, ZoomIn, ZoomOut } from 'lucide-react';
 import ModalDialog from './ModalDialog';
 import { formatBirr, formatPostDate } from '../i18n';
 
 export default function PhoneDetailDialog({ phone, onClose, t }) {
   const [activeIndex, setActiveIndex] = useState(0);
+  const [zoomed, setZoomed] = useState(false);
+  const [copied, setCopied] = useState(false);
 
   useEffect(() => {
     setActiveIndex(0);
+    setZoomed(false);
+    setCopied(false);
   }, [phone]);
 
   if (!phone) {
@@ -15,10 +19,11 @@ export default function PhoneDetailDialog({ phone, onClose, t }) {
   }
 
   const images = phone.images?.length ? phone.images : ['/samples/samsung-a16.svg'];
+  const shareUrl = `${window.location.origin}/?phone=${encodeURIComponent(phone.id)}`;
   const tgUsername = (phone.contactTelegram || '@super_adama_admin').replace(/^@/, '');
   const telNumber = (phone.contactPhone || '0981898606').replace(/\s+/g, '');
   const msgText = encodeURIComponent(
-    `Hello! I want to buy ${phone.model} (${phone.storage}/${phone.ram}) - ${formatBirr(phone.priceEtb)} Birr`
+    `Hello! I want to buy ${phone.model} (${phone.storage}/${phone.ram}) - ${formatBirr(phone.priceEtb)} Birr\n${shareUrl}`
   );
 
   const statusLabel =
@@ -30,13 +35,32 @@ export default function PhoneDetailDialog({ phone, onClose, t }) {
       ? 'status-reserved'
       : 'status-available';
 
+  async function handleCopyLink() {
+    try {
+      await navigator.clipboard.writeText(shareUrl);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      // Clipboard blocked fallback ignored
+    }
+  }
+
   return (
     <ModalDialog open={Boolean(phone)} onClose={onClose} title={phone.model}>
       <div className="detail-grid">
         <div>
-          <div className="gallery-main">
+          <button
+            type="button"
+            className={`gallery-main ${zoomed ? 'zoomed' : ''}`}
+            onClick={() => setZoomed((z) => !z)}
+            aria-label={zoomed ? t.zoomOut : t.tapToZoom}
+          >
             <img src={images[activeIndex]} alt={phone.model} />
-          </div>
+            <span className="zoom-pill">
+              {zoomed ? <ZoomOut size={14} /> : <ZoomIn size={14} />}
+              {zoomed ? t.zoomOut : t.tapToZoom}
+            </span>
+          </button>
 
           {images.length > 1 && (
             <div className="gallery-thumbs">
@@ -46,7 +70,10 @@ export default function PhoneDetailDialog({ phone, onClose, t }) {
                   type="button"
                   className="thumb-btn"
                   aria-current={idx === activeIndex ? 'true' : undefined}
-                  onClick={() => setActiveIndex(idx)}
+                  onClick={() => {
+                    setActiveIndex(idx);
+                    setZoomed(false);
+                  }}
                 >
                   <img src={src} alt={`${phone.model} ${idx + 1}`} />
                 </button>
@@ -107,6 +134,16 @@ export default function PhoneDetailDialog({ phone, onClose, t }) {
               </a>
             </div>
           )}
+
+          <button
+            type="button"
+            className="btn btn-outline btn-sm"
+            style={{ marginTop: 10, inlineSize: '100%' }}
+            onClick={handleCopyLink}
+          >
+            {copied ? <Check size={15} /> : <Copy size={15} />}
+            {copied ? t.linkCopied : t.copyLink}
+          </button>
         </div>
       </div>
     </ModalDialog>

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { Check, LogOut, PlusCircle, ShieldCheck, Trash2, X, XCircle } from 'lucide-react';
+import { Check, LogOut, Pencil, PlusCircle, ShieldCheck, Trash2, X, XCircle } from 'lucide-react';
+import ModalDialog from './ModalDialog';
 import {
   adminApproveSubmission,
   adminCreateListing,
@@ -37,6 +38,9 @@ export default function AdminDashboard({ t, onListingsChanged }) {
   const [newForm, setNewForm] = useState(EMPTY_NEW);
   const [newFiles, setNewFiles] = useState([]);
   const [newPreviews, setNewPreviews] = useState([]);
+  const [editingItem, setEditingItem] = useState(null);
+  const [editForm, setEditForm] = useState(EMPTY_NEW);
+  const [savingEdit, setSavingEdit] = useState(false);
 
   async function loadDashboard(activeToken = token) {
     if (!activeToken) return;
@@ -100,6 +104,44 @@ export default function AdminDashboard({ t, onListingsChanged }) {
       onListingsChanged?.();
     } catch (err) {
       showToast(err.message);
+    }
+  }
+
+  function startEdit(listing) {
+    setEditingItem(listing);
+    setEditForm({
+      brand: listing.brand || 'Samsung',
+      model: listing.model || '',
+      storage: listing.storage || '128 GB',
+      ram: listing.ram || '4 GB',
+      priceEtb: String(listing.priceEtb || ''),
+      conditionSummary: listing.conditionSummary || '',
+      description: listing.description || ''
+    });
+  }
+
+  async function handleSaveEdit(e) {
+    e.preventDefault();
+    if (!editingItem) return;
+    setSavingEdit(true);
+    try {
+      await adminUpdateListing(token, editingItem.id, {
+        brand: editForm.brand,
+        model: editForm.model,
+        storage: editForm.storage,
+        ram: editForm.ram,
+        priceEtb: editForm.priceEtb,
+        conditionSummary: editForm.conditionSummary,
+        description: editForm.description
+      });
+      showToast(`Updated ${editForm.model}!`);
+      setEditingItem(null);
+      await loadDashboard();
+      onListingsChanged?.();
+    } catch (err) {
+      showToast(err.message);
+    } finally {
+      setSavingEdit(false);
     }
   }
 
@@ -320,6 +362,14 @@ export default function AdminDashboard({ t, onListingsChanged }) {
                 <button
                   type="button"
                   className="btn btn-outline btn-sm"
+                  onClick={() => startEdit(item)}
+                  aria-label={`Edit ${item.model}`}
+                >
+                  <Pencil size={14} /> Edit
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-outline btn-sm"
                   onClick={() => handleDelete(item)}
                   aria-label={`Delete ${item.model}`}
                 >
@@ -445,6 +495,91 @@ export default function AdminDashboard({ t, onListingsChanged }) {
           </button>
         </form>
       )}
+
+      <ModalDialog
+        open={Boolean(editingItem)}
+        onClose={() => setEditingItem(null)}
+        title={editingItem ? `Edit ${editingItem.model}` : 'Edit Phone'}
+      >
+        <form className="form-grid" onSubmit={handleSaveEdit}>
+          <div className="form-grid form-grid-2">
+            <div className="field">
+              <label htmlFor="edit-brand">Brand</label>
+              <select
+                id="edit-brand"
+                value={editForm.brand}
+                onChange={(e) => setEditForm({ ...editForm, brand: e.target.value })}
+              >
+                <option value="Samsung">Samsung</option>
+                <option value="iPhone">iPhone</option>
+                <option value="Xiaomi">Xiaomi</option>
+                <option value="Tecno">Tecno</option>
+                <option value="Infinix">Infinix</option>
+                <option value="Google">Google</option>
+                <option value="Other">Other</option>
+              </select>
+            </div>
+            <div className="field">
+              <label htmlFor="edit-model">Model *</label>
+              <input
+                id="edit-model"
+                required
+                value={editForm.model}
+                onChange={(e) => setEditForm({ ...editForm, model: e.target.value })}
+              />
+            </div>
+            <div className="field">
+              <label htmlFor="edit-storage">Storage</label>
+              <input
+                id="edit-storage"
+                value={editForm.storage}
+                onChange={(e) => setEditForm({ ...editForm, storage: e.target.value })}
+              />
+            </div>
+            <div className="field">
+              <label htmlFor="edit-ram">RAM</label>
+              <input
+                id="edit-ram"
+                value={editForm.ram}
+                onChange={(e) => setEditForm({ ...editForm, ram: e.target.value })}
+              />
+            </div>
+            <div className="field">
+              <label htmlFor="edit-price">Price (Birr) *</label>
+              <input
+                id="edit-price"
+                required
+                inputmode="numeric"
+                pattern="[\d,]{3,9}"
+                value={editForm.priceEtb}
+                onChange={(e) => setEditForm({ ...editForm, priceEtb: e.target.value })}
+              />
+            </div>
+            <div className="field">
+              <label htmlFor="edit-cond">Condition</label>
+              <input
+                id="edit-cond"
+                value={editForm.conditionSummary}
+                onChange={(e) => setEditForm({ ...editForm, conditionSummary: e.target.value })}
+              />
+            </div>
+          </div>
+
+          <div className="field">
+            <label htmlFor="edit-desc">Description *</label>
+            <textarea
+              id="edit-desc"
+              required
+              value={editForm.description}
+              onChange={(e) => setEditForm({ ...editForm, description: e.target.value })}
+            />
+          </div>
+
+          <button type="submit" className="btn btn-primary" disabled={savingEdit}>
+            {savingEdit ? 'Saving...' : 'Save Changes'}
+          </button>
+        </form>
+      </ModalDialog>
     </section>
   );
 }
