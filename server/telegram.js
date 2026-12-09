@@ -33,7 +33,7 @@ function formatTelegramPost(listing, baseUrl = 'http://localhost:5173') {
     tags.length ? `🏷️ ${tags.join(' · ')}` : null,
     '',
     `📲 ${listing.contactPhone || '0981898606'}`,
-    `💬 ${listing.contactTelegram || '@super_adama_admin'}`,
+    `💬 ${listing.contactTelegram || '@yikuneni_19_21'}`,
     `🌐 ${baseUrl}/?phone=${encodeURIComponent(listing.id)}`,
     '',
     '@SuperPhoneMarket'

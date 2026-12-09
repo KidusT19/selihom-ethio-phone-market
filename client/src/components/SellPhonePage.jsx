@@ -101,12 +101,12 @@ export default function SellPhonePage({ t, onBackToMarket }) {
         </div>
         <a
           className="btn btn-outline btn-sm"
-          href="https://t.me/super_adama_admin"
+          href="https://t.me/yikuneni_19_21"
           target="_blank"
           rel="noreferrer"
         >
           <Send size={15} />
-          @super_adama_admin
+          @yikuneni_19_21
         </a>
       </div>
 

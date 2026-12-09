@@ -20,7 +20,7 @@ export default function PhoneDetailDialog({ phone, onClose, t }) {
 
   const images = phone.images?.length ? phone.images : ['/samples/samsung-a16.svg'];
   const shareUrl = `${window.location.origin}/?phone=${encodeURIComponent(phone.id)}`;
-  const tgUsername = (phone.contactTelegram || '@super_adama_admin').replace(/^@/, '');
+  const tgUsername = (phone.contactTelegram || '@yikuneni_19_21').replace(/^@/, '');
   const telNumber = (phone.contactPhone || '0981898606').replace(/\s+/g, '');
   const msgText = encodeURIComponent(
     `Hello! I want to buy ${phone.model} (${phone.storage}/${phone.ram}) - ${formatBirr(phone.priceEtb)} Birr\n${shareUrl}`

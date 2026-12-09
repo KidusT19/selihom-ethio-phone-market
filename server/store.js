@@ -10,7 +10,7 @@ const UPLOADS_DIR = process.env.UPLOADS_DIR
 
 const DEFAULT_SETTINGS = {
   channelHandle: '@SuperPhoneMarket',
-  adminHandle: process.env.ADMIN_TELEGRAM_HANDLE || '@super_adama_admin',
+  adminHandle: process.env.ADMIN_TELEGRAM_HANDLE || '@yikuneni_19_21',
   adminPhone: process.env.ADMIN_PHONE || '0981898606',
   city: 'Adama',
   commissionRatePercent: 3
@@ -50,7 +50,10 @@ function mapListingFromRow(row) {
     neighborhood: row.neighborhood || 'Adama',
     description: row.description || '',
     contactPhone: row.contact_phone || DEFAULT_SETTINGS.adminPhone,
-    contactTelegram: row.contact_telegram || DEFAULT_SETTINGS.adminHandle,
+    contactTelegram:
+      !row.contact_telegram || row.contact_telegram === '@super_adama_admin'
+        ? DEFAULT_SETTINGS.adminHandle
+        : row.contact_telegram,
     images: Array.isArray(row.images) ? row.images : [],
     sellerName: row.seller_name || 'Direct Stock',
     sellerPhone: row.seller_phone || DEFAULT_SETTINGS.adminPhone,

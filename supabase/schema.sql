@@ -17,7 +17,7 @@ create table if not exists public.listings (
   neighborhood text not null default 'Adama',
   description text not null default '',
   contact_phone text not null default '0981898606',
-  contact_telegram text not null default '@super_adama_admin',
+  contact_telegram text not null default '@yikuneni_19_21',
   images jsonb not null default '[]'::jsonb,
   seller_name text not null default 'Direct Stock',
   seller_phone text not null default '0981898606',

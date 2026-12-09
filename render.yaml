@@ -15,6 +15,6 @@ services:
       - key: ADMIN_PHONE
         value: "0981898606"
       - key: ADMIN_TELEGRAM_HANDLE
-        value: "@super_adama_admin"
+        value: "@yikuneni_19_21"
       - key: TELEGRAM_CHANNEL_ID
         value: "@SuperPhoneMarket"
