@@ -118,16 +118,16 @@ userApp.get('/api/health', async (_req, res) => {
   });
 });
 
-// Dynamic Open Graph metadata for shared links (/?phone=<id>)
-userApp.get('/api/share', async (req, res) => {
+// Dynamic Open Graph metadata for shared links (/p/:id and /?phone=<id>)
+async function sendShareHtml(req, res, phoneId) {
   const indexPath = resolveIndexHtmlPath();
   if (!indexPath) return res.status(404).send('App build not found.');
 
   let html = fs.readFileSync(indexPath, 'utf8');
-  const phoneId = cleanText(req.query.phone, 64);
-  if (phoneId) {
+  const cleanId = cleanText(phoneId, 64);
+  if (cleanId) {
     try {
-      const item = await store.getListingById(phoneId, false);
+      const item = await store.getListingById(cleanId, false);
       if (item) {
         const origin = getBaseOrigin(req);
         const priceStr = Number(item.priceEtb || 0).toLocaleString('en-US');
@@ -160,8 +160,11 @@ userApp.get('/api/share', async (req, res) => {
   }
 
   res.setHeader('Content-Type', 'text/html; charset=utf-8');
-  res.send(html);
-});
+  return res.send(html);
+}
+
+userApp.get('/api/share', (req, res) => sendShareHtml(req, res, req.query.phone));
+userApp.get('/p/:id', (req, res) => sendShareHtml(req, res, req.params.id));
 
 userApp.get('/api/listings', async (req, res, next) => {
   try {
@@ -417,12 +420,9 @@ userApp.post('/api/requests', async (req, res, next) => {
 
 if (APP_MODE === 'both' && !IS_VERCEL && fs.existsSync(CLIENT_DIST)) {
   userApp.get('/admin.html', (_req, res) => res.status(404).send('Not Found'));
-  userApp.get('/p/:id', (req, res, next) => {
-    return userApp.handle({ ...req, url: `/api/share?phone=${encodeURIComponent(req.params.id)}`, method: 'GET' }, res, next);
-  });
   userApp.get('/', (req, res, next) => {
     if (req.query.phone) {
-      return userApp.handle({ ...req, url: `/api/share?phone=${encodeURIComponent(req.query.phone)}`, method: 'GET' }, res, next);
+      return sendShareHtml(req, res, req.query.phone);
     }
     return next();
   });
@@ -823,7 +823,7 @@ if (!IS_VERCEL && fs.existsSync(CLIENT_DIST)) {
     });
     adminApp.get('/', (req, res, next) => {
       if (req.query.phone) {
-        return userApp.handle({ ...req, url: `/api/share?phone=${encodeURIComponent(req.query.phone)}`, method: 'GET' }, res, next);
+        return sendShareHtml(req, res, req.query.phone);
       }
       return next();
     });
