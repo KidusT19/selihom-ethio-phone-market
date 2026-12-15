@@ -47,7 +47,7 @@ function formatTelegramPost(listing, baseUrl = 'https://selihom-ethio-phone-mark
     '',
     `📲 ${listing.contactPhone || '0981898606'}`,
     `💬 ${listing.contactTelegram || '@yikuneni_19_21'}`,
-    `🌐 ${baseUrl}/?phone=${encodeURIComponent(listing.id)}`,
+    `🌐 ${baseUrl}/p/${encodeURIComponent(listing.id)}`,
     '',
     '@SuperPhoneMarket'
   ].filter((line) => line !== null);

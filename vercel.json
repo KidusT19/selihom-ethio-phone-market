@@ -9,16 +9,12 @@
     }
   },
   "rewrites": [
-    {
-      "source": "/",
-      "has": [{ "type": "query", "key": "phone" }],
-      "destination": "/api/share"
-    },
+    { "source": "/p/:id", "destination": "/api/share?phone=:id" },
     { "source": "/api/(.*)", "destination": "/api" },
     { "source": "/admin-portal", "destination": "/admin.html" },
     { "source": "/admin-portal/(.*)", "destination": "/admin.html" },
     {
-      "source": "/((?!api(?:/|$)|assets/|samples/|uploads/|icons/|manifest\\.webmanifest|admin-manifest\\.webmanifest|sw\\.js|logo\\.svg|favicon\\.ico).*)",
+      "source": "/((?!api(?:/|$)|p/|assets/|samples/|uploads/|icons/|manifest\\.webmanifest|admin-manifest\\.webmanifest|sw\\.js|logo\\.svg|favicon\\.ico).*)",
       "destination": "/index.html"
     }
   ]

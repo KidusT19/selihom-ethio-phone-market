@@ -110,10 +110,13 @@ export default function App() {
     loadPhones();
   }, [loadPhones]);
 
-  // Open direct share link /?phone=<id> automatically
+  // Open direct share link /p/<id> or /?phone=<id> automatically
   useEffect(() => {
     if (!listings.length) return;
-    const phoneId = new URLSearchParams(window.location.search).get('phone');
+    const pathMatch = window.location.pathname.match(/^\/p\/([^/]+)/);
+    const phoneId = pathMatch
+      ? decodeURIComponent(pathMatch[1])
+      : new URLSearchParams(window.location.search).get('phone');
     if (phoneId) {
       const match = listings.find((l) => l.id === phoneId);
       if (match) setSelectedPhone(match);
@@ -136,16 +139,12 @@ export default function App() {
   function openPhoneDetail(phone) {
     markSeen([`${phone.id}:${phone.status}`]);
     setSelectedPhone(phone);
-    const url = new URL(window.location.href);
-    url.searchParams.set('phone', phone.id);
-    window.history.replaceState({}, '', url);
+    window.history.replaceState({}, '', `/p/${encodeURIComponent(phone.id)}`);
   }
 
   function closePhoneDetail() {
     setSelectedPhone(null);
-    const url = new URL(window.location.href);
-    url.searchParams.delete('phone');
-    window.history.replaceState({}, '', url);
+    window.history.replaceState({}, '', '/');
   }
 
   // Auto-refresh when returning from the Admin tab

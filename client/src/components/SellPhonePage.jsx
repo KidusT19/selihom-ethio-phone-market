@@ -166,7 +166,7 @@ export default function SellPhonePage({ t, onBackToMarket }) {
             {trackResult.publishedListingId && (
               <>
                 {' · '}
-                <a href={`/?phone=${encodeURIComponent(trackResult.publishedListingId)}`}>View Listing</a>
+                <a href={`/p/${encodeURIComponent(trackResult.publishedListingId)}`}>View Listing</a>
               </>
             )}
           </div>

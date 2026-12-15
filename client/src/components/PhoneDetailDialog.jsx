@@ -64,7 +64,7 @@ export default function PhoneDetailDialog({
   }
 
   const images = phone.images?.length ? phone.images : ['/samples/samsung-a16.svg'];
-  const shareUrl = `${window.location.origin}/?phone=${encodeURIComponent(phone.id)}`;
+  const shareUrl = `${window.location.origin}/p/${encodeURIComponent(phone.id)}`;
   const tgUsername = (phone.contactTelegram || '@yikuneni_19_21').replace(/^@/, '');
   const telNumber = (phone.contactPhone || '0981898606').replace(/\s+/g, '');
   const msgText = encodeURIComponent(

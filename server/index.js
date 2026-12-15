@@ -136,7 +136,7 @@ userApp.get('/api/share', async (req, res) => {
         const title = `${statusText}${item.model} — ${priceStr} ብር | Super Phone Market`;
         const desc = `${item.storage} / ${item.ram} · ${item.conditionSummary}${item.description ? ` · ${item.description}` : ''}`;
         const imageUrl = toAbsoluteUrl(origin, item.images?.[0]);
-        const pageUrl = `${origin}/?phone=${encodeURIComponent(item.id)}`;
+        const pageUrl = `${origin}/p/${encodeURIComponent(item.id)}`;
 
         const ogTags = [
           `<meta property="og:type" content="website" />`,
@@ -417,6 +417,9 @@ userApp.post('/api/requests', async (req, res, next) => {
 
 if (APP_MODE === 'both' && !IS_VERCEL && fs.existsSync(CLIENT_DIST)) {
   userApp.get('/admin.html', (_req, res) => res.status(404).send('Not Found'));
+  userApp.get('/p/:id', (req, res, next) => {
+    return userApp.handle({ ...req, url: `/api/share?phone=${encodeURIComponent(req.params.id)}`, method: 'GET' }, res, next);
+  });
   userApp.get('/', (req, res, next) => {
     if (req.query.phone) {
       return userApp.handle({ ...req, url: `/api/share?phone=${encodeURIComponent(req.query.phone)}`, method: 'GET' }, res, next);
