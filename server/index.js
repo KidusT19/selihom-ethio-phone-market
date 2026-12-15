@@ -21,11 +21,14 @@ const IS_VERCEL = Boolean(process.env.VERCEL);
 const APP_MODE = process.env.APP_MODE || (process.env.RENDER || IS_VERCEL ? 'combined' : 'both');
 const ADMIN_PATH = process.env.ADMIN_PATH || '/admin-portal';
 const ADMIN_PIN = process.env.ADMIN_PIN || '2026';
-const PUBLIC_BASE_URL = process.env.PUBLIC_BASE_URL || `http://localhost:${USER_PORT}`;
+const PUBLIC_BASE_URL =
+  process.env.PUBLIC_BASE_URL ||
+  (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : `http://localhost:${USER_PORT}`);
 
 const UPLOADS_DIR = process.env.UPLOADS_DIR ? path.resolve(process.env.UPLOADS_DIR) : path.join(__dirname, 'uploads');
 const SAMPLES_DIR = path.join(__dirname, 'public', 'samples');
 const CLIENT_DIST = path.join(__dirname, '..', 'client', 'dist');
+const ROOT_DIST = path.join(__dirname, '..', 'dist');
 
 if (!IS_VERCEL) {
   if (!fs.existsSync(UPLOADS_DIR)) {
@@ -61,6 +64,38 @@ function parsePositiveInt(val, fallback = 0) {
   return Math.round(num);
 }
 
+function escapeHtmlAttr(str) {
+  return String(str ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/"/g, '&quot;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
+}
+
+function resolveIndexHtmlPath() {
+  const candidates = [
+    path.join(ROOT_DIST, 'index.html'),
+    path.join(CLIENT_DIST, 'index.html'),
+    path.join(__dirname, '..', 'client', 'index.html')
+  ];
+  return candidates.find((p) => fs.existsSync(p)) || null;
+}
+
+function getBaseOrigin(req) {
+  const host = req.headers['x-forwarded-host'] || req.headers.host;
+  const proto = req.headers['x-forwarded-proto'] || req.protocol || 'https';
+  if (host) return `${proto}://${host}`;
+  return PUBLIC_BASE_URL;
+}
+
+function toAbsoluteUrl(baseOrigin, maybeRelative) {
+  if (!maybeRelative) return `${baseOrigin}/icons/icon-512.png`;
+  if (maybeRelative.startsWith('http://') || maybeRelative.startsWith('https://')) {
+    return maybeRelative;
+  }
+  return `${baseOrigin}${maybeRelative.startsWith('/') ? '' : '/'}${maybeRelative}`;
+}
+
 // ============================================================================
 // 1. PUBLIC USER SERVER (Local Port 4000, or Combined App on Vercel/Render)
 // ============================================================================
@@ -78,8 +113,54 @@ userApp.get('/api/health', async (_req, res) => {
     ok: true,
     mode: APP_MODE,
     storage: store.isSupabaseConfigured() ? 'supabase' : 'local-json',
+    telegramConfigured: Boolean(process.env.TELEGRAM_BOT_TOKEN),
     settings
   });
+});
+
+// Dynamic Open Graph metadata for shared links (/?phone=<id>)
+userApp.get('/api/share', async (req, res) => {
+  const indexPath = resolveIndexHtmlPath();
+  if (!indexPath) return res.status(404).send('App build not found.');
+
+  let html = fs.readFileSync(indexPath, 'utf8');
+  const phoneId = cleanText(req.query.phone, 64);
+  if (phoneId) {
+    try {
+      const item = await store.getListingById(phoneId, false);
+      if (item) {
+        const origin = getBaseOrigin(req);
+        const priceStr = Number(item.priceEtb || 0).toLocaleString('en-US');
+        const statusText =
+          item.status === 'sold' ? '[SOLD] ' : item.status === 'reserved' ? '[RESERVED] ' : '';
+        const title = `${statusText}${item.model} — ${priceStr} ብር | Super Phone Market`;
+        const desc = `${item.storage} / ${item.ram} · ${item.conditionSummary}${item.description ? ` · ${item.description}` : ''}`;
+        const imageUrl = toAbsoluteUrl(origin, item.images?.[0]);
+        const pageUrl = `${origin}/?phone=${encodeURIComponent(item.id)}`;
+
+        const ogTags = [
+          `<meta property="og:type" content="website" />`,
+          `<meta property="og:title" content="${escapeHtmlAttr(title)}" />`,
+          `<meta property="og:description" content="${escapeHtmlAttr(desc.slice(0, 180))}" />`,
+          `<meta property="og:image" content="${escapeHtmlAttr(imageUrl)}" />`,
+          `<meta property="og:url" content="${escapeHtmlAttr(pageUrl)}" />`,
+          `<meta name="twitter:card" content="summary_large_image" />`,
+          `<meta name="twitter:title" content="${escapeHtmlAttr(title)}" />`,
+          `<meta name="twitter:description" content="${escapeHtmlAttr(desc.slice(0, 180))}" />`,
+          `<meta name="twitter:image" content="${escapeHtmlAttr(imageUrl)}" />`
+        ].join('\n    ');
+
+        html = html
+          .replace(/<title>.*?<\/title>/i, `<title>${escapeHtmlAttr(title)}</title>`)
+          .replace('</head>', `    ${ogTags}\n  </head>`);
+      }
+    } catch {
+      // Fallback to default index.html if lookup fails
+    }
+  }
+
+  res.setHeader('Content-Type', 'text/html; charset=utf-8');
+  res.send(html);
 });
 
 userApp.get('/api/listings', async (req, res, next) => {
@@ -164,6 +245,7 @@ userApp.get('/api/listings/:id', async (req, res, next) => {
   }
 });
 
+// Seller submits a phone + receives tracking ID
 userApp.post('/api/submissions', upload.array('photos', 5), async (req, res) => {
   try {
     const body = req.body || {};
@@ -232,8 +314,115 @@ userApp.post('/api/submissions', upload.array('photos', 5), async (req, res) => 
   }
 });
 
+// Seller tracks submission status by ID (e.g., sub-a1b2c3d4)
+userApp.get('/api/submissions/track/:id', async (req, res, next) => {
+  try {
+    const id = cleanText(req.params.id, 40);
+    const sub = await store.getSubmissionById(id);
+    if (!sub) return res.status(404).json({ error: 'Tracking code not found.' });
+
+    let listingStatus = null;
+    if (sub.publishedListingId) {
+      const listing = await store.getListingById(sub.publishedListingId, false);
+      listingStatus = listing?.status || null;
+    }
+
+    res.json({
+      id: sub.id,
+      model: sub.model,
+      askingPriceEtb: sub.askingPriceEtb,
+      status: sub.status,
+      adminNote: sub.adminNote || '',
+      publishedListingId: sub.publishedListingId || null,
+      listingStatus,
+      createdAt: sub.createdAt
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Buyer requests a temporary hold/reservation on an available phone
+userApp.post('/api/holds', async (req, res, next) => {
+  try {
+    const body = req.body || {};
+    const listingId = cleanText(body.listingId, 60);
+    const buyerName = cleanText(body.buyerName, 60);
+    const buyerPhone = cleanText(body.buyerPhone, 30);
+    const note = cleanText(body.note, 200);
+
+    if (!listingId || !buyerName || !buyerPhone) {
+      return res.status(400).json({ error: 'Name and phone number are required to hold a phone.' });
+    }
+
+    const listing = await store.getListingById(listingId, false);
+    if (!listing) return res.status(404).json({ error: 'Phone listing not found.' });
+    if (listing.status === 'sold') {
+      return res.status(400).json({ error: 'This phone has already been sold.' });
+    }
+
+    const hold = await store.createHoldRequest({
+      id: store.makeId('hold'),
+      listingId: listing.id,
+      listingModel: listing.model,
+      buyerName,
+      buyerPhone,
+      note,
+      status: 'pending',
+      createdAt: new Date().toISOString()
+    });
+
+    res.status(201).json({
+      holdId: hold.id,
+      message: 'Hold request sent to admin! We will contact you shortly.'
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Buyer "Request a Phone / Notify Me" alert
+userApp.post('/api/requests', async (req, res, next) => {
+  try {
+    const body = req.body || {};
+    const buyerName = cleanText(body.buyerName, 60);
+    const contact = cleanText(body.contact, 60);
+    const desiredModel = cleanText(body.desiredModel, 90);
+    const maxBudgetEtb = parsePositiveInt(body.maxBudgetEtb, 0);
+    const notes = cleanText(body.notes, 250);
+
+    if (!buyerName || !contact || !desiredModel || maxBudgetEtb <= 0) {
+      return res.status(400).json({ error: 'Please fill in your name, contact, desired phone, and budget.' });
+    }
+
+    const item = await store.createBuyerRequest({
+      id: store.makeId('req'),
+      buyerName,
+      contact,
+      desiredModel,
+      maxBudgetEtb,
+      notes,
+      status: 'open',
+      createdAt: new Date().toISOString()
+    });
+
+    res.status(201).json({
+      requestId: item.id,
+      message: 'Request saved! Admin will notify you when a matching phone arrives.'
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
 if (APP_MODE === 'both' && !IS_VERCEL && fs.existsSync(CLIENT_DIST)) {
   userApp.get('/admin.html', (_req, res) => res.status(404).send('Not Found'));
+  userApp.get('/', (req, res, next) => {
+    if (req.query.phone) {
+      return userApp.handle({ ...req, url: `/api/share?phone=${encodeURIComponent(req.query.phone)}`, method: 'GET' }, res, next);
+    }
+    return next();
+  });
   userApp.use(express.static(CLIENT_DIST, { index: 'index.html' }));
   userApp.get('*', (req, res, next) => {
     if (req.path.startsWith('/api') || req.path.startsWith('/uploads') || req.path.startsWith('/samples')) {
@@ -278,9 +467,11 @@ adminApp.post('/api/admin/logout', (req, res) => {
 
 adminApp.get('/api/admin/dashboard', requireAdmin, async (_req, res, next) => {
   try {
-    const [listings, submissions, settings] = await Promise.all([
+    const [listings, submissions, holdRequests, buyerRequests, settings] = await Promise.all([
       store.getListings(),
       store.getSubmissions(),
+      store.getHoldRequests(),
+      store.getBuyerRequests(),
       store.getSettings()
     ]);
 
@@ -289,8 +480,9 @@ adminApp.get('/api/admin/dashboard', requireAdmin, async (_req, res, next) => {
     const soldListings = listings.filter((l) => l.status === 'sold');
     const soldCount = soldListings.length;
     const totalSoldVolumeEtb = soldListings.reduce((sum, l) => sum + (l.priceEtb || 0), 0);
-    const totalCommissionEtb = soldListings.reduce((sum, l) => sum + (l.commissionEtb || 0), 0);
     const pendingSubmissionsCount = submissions.filter((s) => s.status === 'pending').length;
+    const pendingHoldsCount = holdRequests.filter((h) => h.status === 'pending').length;
+    const openRequestsCount = buyerRequests.filter((r) => r.status === 'open').length;
 
     res.json({
       stats: {
@@ -298,13 +490,14 @@ adminApp.get('/api/admin/dashboard', requireAdmin, async (_req, res, next) => {
         reservedCount,
         soldCount,
         totalSoldVolumeEtb,
-        totalCommissionEtb,
         pendingSubmissionsCount,
-        openRequestsCount: 0
+        pendingHoldsCount,
+        openRequestsCount
       },
       listings,
       submissions,
-      buyerRequests: [],
+      holdRequests,
+      buyerRequests,
       settings,
       telegramConfigured: Boolean(process.env.TELEGRAM_BOT_TOKEN),
       storage: store.isSupabaseConfigured() ? 'supabase' : 'local-json'
@@ -342,6 +535,7 @@ adminApp.post('/api/admin/listings', requireAdmin, upload.array('photos', 5), as
       storage: cleanText(body.storage, 25) || '128 GB',
       ram: cleanText(body.ram, 25) || '4 GB',
       priceEtb,
+      previousPriceEtb: null,
       negotiable: parseBool(body.negotiable),
       tradeInAccepted: parseBool(body.tradeInAccepted),
       status: ['available', 'reserved', 'sold'].includes(body.status) ? body.status : 'available',
@@ -369,10 +563,11 @@ adminApp.post('/api/admin/listings', requireAdmin, upload.array('photos', 5), as
       updatedAt: now
     };
 
+    const origin = getBaseOrigin(req);
     let telegramResult = { synced: false };
     if (parseBool(body.publishToTelegram)) {
-      const text = formatTelegramPost(listing, PUBLIC_BASE_URL);
-      telegramResult = await sendTelegramMessage(text);
+      const text = formatTelegramPost(listing, origin);
+      telegramResult = await sendTelegramMessage(text, toAbsoluteUrl(origin, listing.images[0]));
       if (telegramResult.synced) {
         listing.telegramMessageId = telegramResult.messageId;
       }
@@ -382,7 +577,7 @@ adminApp.post('/api/admin/listings', requireAdmin, upload.array('photos', 5), as
 
     res.status(201).json({
       listing,
-      telegramPreview: formatTelegramPost(listing, PUBLIC_BASE_URL),
+      telegramPreview: formatTelegramPost(listing, origin),
       telegramResult
     });
   } catch (err) {
@@ -390,7 +585,8 @@ adminApp.post('/api/admin/listings', requireAdmin, upload.array('photos', 5), as
   }
 });
 
-adminApp.patch('/api/admin/listings/:id', requireAdmin, async (req, res, next) => {
+// Accepts JSON or multipart/form-data (when replacing photos)
+adminApp.patch('/api/admin/listings/:id', requireAdmin, upload.array('photos', 5), async (req, res, next) => {
   try {
     const existing = await store.getListingById(req.params.id, false);
     if (!existing) return res.status(404).json({ error: 'Listing not found.' });
@@ -418,7 +614,14 @@ adminApp.patch('/api/admin/listings/:id', requireAdmin, async (req, res, next) =
     }
     if (body.priceEtb !== undefined) {
       const newPrice = parsePositiveInt(body.priceEtb, existing.priceEtb);
-      if (newPrice > 0) updates.priceEtb = newPrice;
+      if (newPrice > 0) {
+        if (newPrice < existing.priceEtb) {
+          updates.previousPriceEtb = existing.priceEtb;
+        } else if (existing.previousPriceEtb && newPrice >= existing.previousPriceEtb) {
+          updates.previousPriceEtb = null;
+        }
+        updates.priceEtb = newPrice;
+      }
     }
     if (body.conditionSummary !== undefined) {
       updates.conditionSummary = cleanText(body.conditionSummary, 140);
@@ -427,17 +630,25 @@ adminApp.patch('/api/admin/listings/:id', requireAdmin, async (req, res, next) =
       updates.description = cleanText(body.description, 600);
     }
 
+    if ((req.files || []).length > 0) {
+      if (req.files.length < 2) {
+        return res.status(400).json({ error: 'When replacing photos, please attach at least 2 photos.' });
+      }
+      updates.images = await store.saveUploadedFiles(req.files);
+    }
+
     const listing = await store.updateListing(req.params.id, updates);
 
+    const origin = getBaseOrigin(req);
     let telegramResult = { synced: false };
     if (listing.telegramMessageId) {
-      const updatedText = formatTelegramPost(listing, PUBLIC_BASE_URL);
+      const updatedText = formatTelegramPost(listing, origin);
       telegramResult = await editTelegramMessage(listing.telegramMessageId, updatedText);
     }
 
     res.json({
       listing,
-      telegramPreview: formatTelegramPost(listing, PUBLIC_BASE_URL),
+      telegramPreview: formatTelegramPost(listing, origin),
       telegramResult
     });
   } catch (err) {
@@ -450,12 +661,13 @@ adminApp.post('/api/admin/listings/:id/telegram-sync', requireAdmin, async (req,
     const listing = await store.getListingById(req.params.id, false);
     if (!listing) return res.status(404).json({ error: 'Listing not found.' });
 
-    const text = formatTelegramPost(listing, PUBLIC_BASE_URL);
+    const origin = getBaseOrigin(req);
+    const text = formatTelegramPost(listing, origin);
     let result;
     if (listing.telegramMessageId) {
       result = await editTelegramMessage(listing.telegramMessageId, text);
     } else {
-      result = await sendTelegramMessage(text);
+      result = await sendTelegramMessage(text, toAbsoluteUrl(origin, listing.images?.[0]));
       if (result.synced) {
         await store.updateListing(listing.id, { telegramMessageId: result.messageId });
       }
@@ -499,6 +711,7 @@ adminApp.post('/api/admin/submissions/:id/approve', requireAdmin, async (req, re
       storage: sub.storage,
       ram: sub.ram,
       priceEtb: finalPrice > 0 ? finalPrice : sub.askingPriceEtb,
+      previousPriceEtb: null,
       negotiable: body.negotiable !== undefined ? Boolean(body.negotiable) : sub.negotiable,
       tradeInAccepted: body.tradeInAccepted !== undefined ? Boolean(body.tradeInAccepted) : sub.tradeInAccepted,
       status: 'available',
@@ -523,10 +736,11 @@ adminApp.post('/api/admin/submissions/:id/approve', requireAdmin, async (req, re
       updatedAt: now
     };
 
+    const origin = getBaseOrigin(req);
     let telegramResult = { synced: false };
     if (parseBool(body.publishToTelegram)) {
-      const text = formatTelegramPost(listing, PUBLIC_BASE_URL);
-      telegramResult = await sendTelegramMessage(text);
+      const text = formatTelegramPost(listing, origin);
+      telegramResult = await sendTelegramMessage(text, toAbsoluteUrl(origin, listing.images?.[0]));
       if (telegramResult.synced) {
         listing.telegramMessageId = telegramResult.messageId;
       }
@@ -541,7 +755,7 @@ adminApp.post('/api/admin/submissions/:id/approve', requireAdmin, async (req, re
     res.status(201).json({
       listing,
       submission: updatedSub,
-      telegramPreview: formatTelegramPost(listing, PUBLIC_BASE_URL),
+      telegramPreview: formatTelegramPost(listing, origin),
       telegramResult
     });
   } catch (err) {
@@ -563,11 +777,52 @@ adminApp.post('/api/admin/submissions/:id/reject', requireAdmin, async (req, res
   }
 });
 
+adminApp.patch('/api/admin/holds/:id', requireAdmin, async (req, res, next) => {
+  try {
+    const status = req.body?.status;
+    if (!['approved', 'dismissed', 'pending'].includes(status)) {
+      return res.status(400).json({ error: 'Invalid hold status.' });
+    }
+    const updated = await store.updateHoldRequest(req.params.id, { status });
+    if (!updated) return res.status(404).json({ error: 'Hold request not found.' });
+
+    if (status === 'approved') {
+      await store.updateListing(updated.listingId, {
+        status: 'reserved',
+        updatedAt: new Date().toISOString()
+      });
+    }
+    res.json({ hold: updated });
+  } catch (err) {
+    next(err);
+  }
+});
+
+adminApp.patch('/api/admin/requests/:id', requireAdmin, async (req, res, next) => {
+  try {
+    const status = req.body?.status;
+    if (!['open', 'matched', 'closed'].includes(status)) {
+      return res.status(400).json({ error: 'Invalid request status.' });
+    }
+    const updated = await store.updateBuyerRequest(req.params.id, { status });
+    if (!updated) return res.status(404).json({ error: 'Buyer request not found.' });
+    res.json({ request: updated });
+  } catch (err) {
+    next(err);
+  }
+});
+
 if (!IS_VERCEL && fs.existsSync(CLIENT_DIST)) {
   if (APP_MODE === 'combined') {
     adminApp.get('/admin.html', (_req, res) => res.status(404).send('Not Found'));
     adminApp.get([ADMIN_PATH, `${ADMIN_PATH}/*`], (_req, res) => {
       res.sendFile(path.join(CLIENT_DIST, 'admin.html'));
+    });
+    adminApp.get('/', (req, res, next) => {
+      if (req.query.phone) {
+        return userApp.handle({ ...req, url: `/api/share?phone=${encodeURIComponent(req.query.phone)}`, method: 'GET' }, res, next);
+      }
+      return next();
     });
     adminApp.use(express.static(CLIENT_DIST, { index: 'index.html' }));
     adminApp.get('*', (req, res, next) => {

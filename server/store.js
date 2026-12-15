@@ -40,6 +40,7 @@ function mapListingFromRow(row) {
     storage: row.storage,
     ram: row.ram,
     priceEtb: row.price_etb,
+    previousPriceEtb: row.previous_price_etb ?? null,
     negotiable: row.negotiable,
     tradeInAccepted: row.trade_in_accepted,
     status: row.status,
@@ -65,8 +66,8 @@ function mapListingFromRow(row) {
   };
 }
 
-function mapListingToRow(item) {
-  return {
+function mapListingToRow(item, includePreviousPrice = true) {
+  const row = {
     id: item.id,
     brand: item.brand,
     model: item.model,
@@ -93,6 +94,10 @@ function mapListingToRow(item) {
     created_at: item.createdAt,
     updated_at: item.updatedAt
   };
+  if (includePreviousPrice && item.previousPriceEtb !== undefined) {
+    row.previous_price_etb = item.previousPriceEtb ?? null;
+  }
+  return row;
 }
 
 function mapSubmissionFromRow(row) {
@@ -149,6 +154,58 @@ function mapSubmissionToRow(sub) {
   };
 }
 
+function mapHoldFromRow(row) {
+  return {
+    id: row.id,
+    listingId: row.listing_id,
+    listingModel: row.listing_model,
+    buyerName: row.buyer_name,
+    buyerPhone: row.buyer_phone,
+    note: row.note || '',
+    status: row.status,
+    createdAt: row.created_at
+  };
+}
+
+function mapHoldToRow(h) {
+  return {
+    id: h.id,
+    listing_id: h.listingId,
+    listing_model: h.listingModel,
+    buyer_name: h.buyerName,
+    buyer_phone: h.buyerPhone,
+    note: h.note || '',
+    status: h.status || 'pending',
+    created_at: h.createdAt
+  };
+}
+
+function mapRequestFromRow(row) {
+  return {
+    id: row.id,
+    buyerName: row.buyer_name,
+    contact: row.contact,
+    desiredModel: row.desired_model,
+    maxBudgetEtb: row.max_budget_etb,
+    notes: row.notes || '',
+    status: row.status,
+    createdAt: row.created_at
+  };
+}
+
+function mapRequestToRow(r) {
+  return {
+    id: r.id,
+    buyer_name: r.buyerName,
+    contact: r.contact,
+    desired_model: r.desiredModel,
+    max_budget_etb: r.maxBudgetEtb,
+    notes: r.notes || '',
+    status: r.status || 'open',
+    created_at: r.createdAt
+  };
+}
+
 let seededChecked = false;
 async function ensureSeededSupabase() {
   if (seededChecked || !isSupabaseConfigured()) return;
@@ -173,7 +230,7 @@ async function ensureSeededSupabase() {
     if (localDb.listings?.length) {
       const { error: listErr } = await supabase
         .from('listings')
-        .upsert(localDb.listings.map(mapListingToRow), { onConflict: 'id', ignoreDuplicates: true });
+        .upsert(localDb.listings.map((l) => mapListingToRow(l, false)), { onConflict: 'id', ignoreDuplicates: true });
       if (listErr) throw new Error(listErr.message);
     }
     if (localDb.submissions?.length) {
@@ -286,13 +343,12 @@ async function createListing(listing) {
   }
   await ensureSeededSupabase();
   const supabase = getSupabase();
-  const { data, error } = await supabase
-    .from('listings')
-    .insert(mapListingToRow(listing))
-    .select()
-    .single();
-  if (error) throw new Error(error.message);
-  return mapListingFromRow(data);
+  let res = await supabase.from('listings').insert(mapListingToRow(listing, true)).select().single();
+  if (res.error && /previous_price_etb/i.test(res.error.message)) {
+    res = await supabase.from('listings').insert(mapListingToRow(listing, false)).select().single();
+  }
+  if (res.error) throw new Error(res.error.message);
+  return mapListingFromRow(res.data);
 }
 
 async function updateListing(id, updates) {
@@ -308,14 +364,12 @@ async function updateListing(id, updates) {
   if (!existing) return null;
   const merged = { ...existing, ...updates };
   const supabase = getSupabase();
-  const { data, error } = await supabase
-    .from('listings')
-    .update(mapListingToRow(merged))
-    .eq('id', id)
-    .select()
-    .single();
-  if (error) throw new Error(error.message);
-  return mapListingFromRow(data);
+  let res = await supabase.from('listings').update(mapListingToRow(merged, true)).eq('id', id).select().single();
+  if (res.error && /previous_price_etb/i.test(res.error.message)) {
+    res = await supabase.from('listings').update(mapListingToRow(merged, false)).eq('id', id).select().single();
+  }
+  if (res.error) throw new Error(res.error.message);
+  return mapListingFromRow(res.data);
 }
 
 async function deleteListing(id) {
@@ -399,6 +453,110 @@ async function updateSubmission(id, updates) {
   return mapSubmissionFromRow(data);
 }
 
+async function getHoldRequests() {
+  if (!isSupabaseConfigured()) {
+    return readDb().holdRequests || [];
+  }
+  const supabase = getSupabase();
+  const { data, error } = await supabase
+    .from('hold_requests')
+    .select('*')
+    .order('created_at', { ascending: false });
+  if (error) return []; // Graceful if v2 SQL migration not yet run
+  return (data || []).map(mapHoldFromRow);
+}
+
+async function createHoldRequest(hold) {
+  if (!isSupabaseConfigured()) {
+    const db = readDb();
+    db.holdRequests = db.holdRequests || [];
+    db.holdRequests.unshift(hold);
+    writeDb(db);
+    return hold;
+  }
+  const supabase = getSupabase();
+  const { data, error } = await supabase.from('hold_requests').insert(mapHoldToRow(hold)).select().single();
+  if (error) throw new Error(error.message);
+  return mapHoldFromRow(data);
+}
+
+async function updateHoldRequest(id, updates) {
+  if (!isSupabaseConfigured()) {
+    const db = readDb();
+    const item = (db.holdRequests || []).find((h) => h.id === id);
+    if (!item) return null;
+    Object.assign(item, updates);
+    writeDb(db);
+    return item;
+  }
+  const supabase = getSupabase();
+  const { data: existing } = await supabase.from('hold_requests').select('*').eq('id', id).maybeSingle();
+  if (!existing) return null;
+  const merged = { ...mapHoldFromRow(existing), ...updates };
+  const { data, error } = await supabase
+    .from('hold_requests')
+    .update(mapHoldToRow(merged))
+    .eq('id', id)
+    .select()
+    .single();
+  if (error) throw new Error(error.message);
+  return mapHoldFromRow(data);
+}
+
+async function getBuyerRequests() {
+  if (!isSupabaseConfigured()) {
+    return readDb().buyerRequests || [];
+  }
+  const supabase = getSupabase();
+  const { data, error } = await supabase
+    .from('buyer_requests')
+    .select('*')
+    .order('created_at', { ascending: false });
+  if (error) return []; // Graceful if v2 SQL migration not yet run
+  return (data || []).map(mapRequestFromRow);
+}
+
+async function createBuyerRequest(reqItem) {
+  if (!isSupabaseConfigured()) {
+    const db = readDb();
+    db.buyerRequests = db.buyerRequests || [];
+    db.buyerRequests.unshift(reqItem);
+    writeDb(db);
+    return reqItem;
+  }
+  const supabase = getSupabase();
+  const { data, error } = await supabase
+    .from('buyer_requests')
+    .insert(mapRequestToRow(reqItem))
+    .select()
+    .single();
+  if (error) throw new Error(error.message);
+  return mapRequestFromRow(data);
+}
+
+async function updateBuyerRequest(id, updates) {
+  if (!isSupabaseConfigured()) {
+    const db = readDb();
+    const item = (db.buyerRequests || []).find((r) => r.id === id);
+    if (!item) return null;
+    Object.assign(item, updates);
+    writeDb(db);
+    return item;
+  }
+  const supabase = getSupabase();
+  const { data: existing } = await supabase.from('buyer_requests').select('*').eq('id', id).maybeSingle();
+  if (!existing) return null;
+  const merged = { ...mapRequestFromRow(existing), ...updates };
+  const { data, error } = await supabase
+    .from('buyer_requests')
+    .update(mapRequestToRow(merged))
+    .eq('id', id)
+    .select()
+    .single();
+  if (error) throw new Error(error.message);
+  return mapRequestFromRow(data);
+}
+
 module.exports = {
   isSupabaseConfigured,
   makeId,
@@ -412,5 +570,11 @@ module.exports = {
   getSubmissions,
   getSubmissionById,
   createSubmission,
-  updateSubmission
+  updateSubmission,
+  getHoldRequests,
+  createHoldRequest,
+  updateHoldRequest,
+  getBuyerRequests,
+  createBuyerRequest,
+  updateBuyerRequest
 };

@@ -1,7 +1,7 @@
-import { Calendar } from 'lucide-react';
+import { Calendar, Heart } from 'lucide-react';
 import { formatBirr, formatPostDate } from '../i18n';
 
-export default function PhoneCard({ phone, t, onInspect }) {
+export default function PhoneCard({ phone, t, isSaved, onToggleSave, onInspect }) {
   const statusLabel =
     phone.status === 'sold'
       ? t.sold
@@ -18,6 +18,8 @@ export default function PhoneCard({ phone, t, onInspect }) {
 
   const photo1 = phone.images?.[0] || '/samples/samsung-a16.svg';
   const photo2 = phone.images?.[1] || '/samples/samsung-a16-back.svg';
+  const hasPriceDrop =
+    phone.previousPriceEtb && phone.previousPriceEtb > phone.priceEtb && phone.status !== 'sold';
 
   return (
     <article className={`phone-card ${phone.status === 'sold' ? 'is-sold' : ''}`}>
@@ -33,6 +35,21 @@ export default function PhoneCard({ phone, t, onInspect }) {
         </button>
 
         <span className={`status-badge ${statusClass}`}>{statusLabel}</span>
+
+        {hasPriceDrop && <span className="price-drop-badge">{t.priceDrop}</span>}
+
+        <button
+          type="button"
+          className="save-btn"
+          aria-pressed={Boolean(isSaved)}
+          aria-label={isSaved ? `Unsave ${phone.model}` : `Save ${phone.model}`}
+          onClick={(e) => {
+            e.stopPropagation();
+            onToggleSave?.(phone.id);
+          }}
+        >
+          <Heart size={16} fill={isSaved ? 'currentColor' : 'none'} />
+        </button>
       </div>
 
       <div className="card-body">
@@ -41,8 +58,15 @@ export default function PhoneCard({ phone, t, onInspect }) {
           {phone.storage} / {phone.ram} · {phone.conditionSummary}
         </p>
         {phone.description && <p className="card-desc">{phone.description}</p>}
-        <div className="card-price">
-          {formatBirr(phone.priceEtb)} {t.birr}
+        <div className="card-price-row">
+          <span className="card-price">
+            {formatBirr(phone.priceEtb)} {t.birr}
+          </span>
+          {hasPriceDrop && (
+            <span className="card-old-price">
+              {formatBirr(phone.previousPriceEtb)} {t.birr}
+            </span>
+          )}
         </div>
         {phone.createdAt && (
           <p className="card-date">

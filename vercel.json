@@ -5,10 +5,15 @@
   "outputDirectory": "dist",
   "functions": {
     "api/index.js": {
-      "includeFiles": "server/data/db.json"
+      "includeFiles": "{server/data/db.json,dist/index.html}"
     }
   },
   "rewrites": [
+    {
+      "source": "/",
+      "has": [{ "type": "query", "key": "phone" }],
+      "destination": "/api/share"
+    },
     { "source": "/api/(.*)", "destination": "/api" },
     { "source": "/admin-portal", "destination": "/admin.html" },
     { "source": "/admin-portal/(.*)", "destination": "/admin.html" },

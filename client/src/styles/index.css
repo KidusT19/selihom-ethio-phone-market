@@ -338,6 +338,9 @@ textarea {
   .search-row {
     grid-template-columns: 2fr 1fr 1fr auto;
   }
+  .search-row.search-row-3 {
+    grid-template-columns: 2fr 1fr 1fr;
+  }
 }
 
 .search-input-wrap {
@@ -928,4 +931,227 @@ textarea:user-invalid {
   place-items: center;
   cursor: pointer;
   padding: 0;
+}
+
+.app-shell {
+  min-block-size: 100dvh;
+  display: flex;
+  flex-direction: column;
+}
+
+.filter-subrow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem;
+  margin-block-start: 0.7rem;
+  padding-block-start: 0.7rem;
+  border-block-start: 1px solid var(--border);
+}
+
+.filter-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.chip-sm {
+  min-block-size: 36px;
+  padding: 0.35rem 0.8rem;
+  font-size: 0.84rem;
+}
+
+.link-action-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.38rem;
+  border: 0;
+  background: none;
+  color: var(--primary);
+  font-size: 0.86rem;
+  font-weight: 700;
+  cursor: pointer;
+  padding: 0.25rem 0.4rem;
+}
+
+.link-action-btn:hover {
+  text-decoration: underline;
+}
+
+.save-btn {
+  position: absolute;
+  inset-block-start: 0.65rem;
+  inset-inline-end: 0.65rem;
+  inline-size: 34px;
+  block-size: 34px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  background: rgba(15, 23, 42, 0.7);
+  color: #ffffff;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+
+.save-btn[aria-pressed='true'] {
+  background: #e11d48;
+  border-color: #fda4af;
+}
+
+.price-drop-badge {
+  position: absolute;
+  inset-block-end: 0.6rem;
+  inset-inline-start: 0.65rem;
+  padding: 0.2rem 0.6rem;
+  border-radius: 999px;
+  background: #f59e0b;
+  color: #ffffff;
+  font-size: 0.74rem;
+  font-weight: 800;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);
+}
+
+.card-price-row {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  margin-block-start: 0.2rem;
+}
+
+.card-price-row .card-price {
+  margin-block-start: 0;
+}
+
+.card-old-price {
+  font-size: 0.86rem;
+  color: var(--ink-soft);
+  text-decoration: line-through;
+  font-weight: 600;
+}
+
+.hold-box {
+  margin-block-start: 0.9rem;
+  padding: 0.85rem;
+  border-radius: var(--radius-sm);
+  background: var(--surface-soft);
+  border: 1px solid var(--border);
+}
+
+.admin-summary-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-block-end: 1rem;
+}
+
+.summary-pill {
+  padding: 0.35rem 0.75rem;
+  border-radius: 999px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  font-size: 0.84rem;
+  color: var(--ink-muted);
+}
+
+.summary-pill.available {
+  background: var(--available-bg);
+  color: var(--available-ink);
+  border-color: transparent;
+}
+
+.summary-pill.reserved {
+  background: var(--reserved-bg);
+  color: var(--reserved-ink);
+  border-color: transparent;
+}
+
+.summary-pill.sold {
+  background: var(--sold-bg);
+  color: var(--sold-ink);
+  border-color: transparent;
+}
+
+.telegram-box {
+  background: #0f172a;
+  color: #e2e8f0;
+  border-radius: var(--radius-sm);
+  padding: 0.8rem 0.95rem;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.82rem;
+  white-space: pre-wrap;
+  margin: 0.65rem 0 0;
+}
+
+.track-row {
+  display: flex;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+}
+
+.track-row input {
+  flex: 1;
+  min-inline-size: 200px;
+}
+
+.track-code-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.65rem;
+  padding: 0.5rem 0.85rem;
+  border-radius: var(--radius-sm);
+  background: var(--surface-soft);
+  border: 1px solid var(--border-strong);
+  font-size: 1rem;
+  font-weight: 700;
+}
+
+.site-footer {
+  background: var(--surface);
+  border-block-start: 1px solid var(--border);
+  padding-block: 1.25rem;
+  margin-block-start: 2rem;
+}
+
+.footer-inner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.footer-brand {
+  font-family: 'Space Grotesk', system-ui, sans-serif;
+  font-size: 1rem;
+  color: var(--ink);
+}
+
+.footer-note {
+  margin: 0.2rem 0 0;
+  font-size: 0.84rem;
+  color: var(--ink-soft);
+}
+
+.footer-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem 1.15rem;
+  font-size: 0.86rem;
+  font-weight: 600;
+  color: var(--ink-muted);
+}
+
+.footer-links a,
+.footer-links span {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  color: inherit;
+  text-decoration: none;
+}
+
+.footer-links a:hover {
+  color: var(--primary);
 }

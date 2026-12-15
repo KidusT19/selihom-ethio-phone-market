@@ -41,6 +41,20 @@ export async function submitSellerPhone(formData) {
   return handleJson(res);
 }
 
+export async function trackSubmission(code) {
+  const res = await fetch(`/api/submissions/track/${encodeURIComponent(code.trim())}`);
+  return handleJson(res);
+}
+
+export async function submitHoldRequest(payload) {
+  const res = await fetch('/api/holds', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload)
+  });
+  return handleJson(res);
+}
+
 export async function submitBuyerRequest(payload) {
   const res = await fetch('/api/requests', {
     method: 'POST',
@@ -83,14 +97,14 @@ export async function adminCreateListing(token, formData) {
   return handleJson(res);
 }
 
-export async function adminUpdateListing(token, id, patch) {
+export async function adminUpdateListing(token, id, patchOrFormData) {
+  const isFormData = patchOrFormData instanceof FormData;
   const res = await fetch(`/api/admin/listings/${encodeURIComponent(id)}`, {
     method: 'PATCH',
-    headers: {
-      'Content-Type': 'application/json',
-      Authorization: `Bearer ${token}`
-    },
-    body: JSON.stringify(patch)
+    headers: isFormData
+      ? { Authorization: `Bearer ${token}` }
+      : { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+    body: isFormData ? patchOrFormData : JSON.stringify(patchOrFormData)
   });
   return handleJson(res);
 }
@@ -131,6 +145,18 @@ export async function adminRejectSubmission(token, id, reason = '') {
       Authorization: `Bearer ${token}`
     },
     body: JSON.stringify({ reason })
+  });
+  return handleJson(res);
+}
+
+export async function adminUpdateHold(token, id, status) {
+  const res = await fetch(`/api/admin/holds/${encodeURIComponent(id)}`, {
+    method: 'PATCH',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${token}`
+    },
+    body: JSON.stringify({ status })
   });
   return handleJson(res);
 }

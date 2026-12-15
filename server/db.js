@@ -312,6 +312,14 @@ function readDb() {
   for (const sub of data.submissions || []) {
     if (ensureTwoPhotos(sub)) updated = true;
   }
+  if (!Array.isArray(data.holdRequests)) {
+    data.holdRequests = [];
+    updated = true;
+  }
+  if (!Array.isArray(data.buyerRequests)) {
+    data.buyerRequests = [];
+    updated = true;
+  }
   if (updated && !process.env.VERCEL) writeDb(data);
   return data;
 }

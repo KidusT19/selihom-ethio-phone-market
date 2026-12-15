@@ -1,5 +1,5 @@
 /**
- * Formats a phone listing into the familiar @SuperPhoneMarket Telegram channel post,
+ * Formats a phone listing into the @SuperPhoneMarket Telegram channel post,
  * and optionally syncs it to Telegram when TELEGRAM_BOT_TOKEN is configured.
  */
 
@@ -7,7 +7,7 @@ function formatEtb(amount) {
   return Number(amount || 0).toLocaleString('en-US');
 }
 
-function formatTelegramPost(listing, baseUrl = 'http://localhost:5173') {
+function formatTelegramPost(listing, baseUrl = 'https://selihom-ethio-phone-market-lwts-seven.vercel.app') {
   const statusBanner =
     listing.status === 'sold'
       ? '🔴 SOLD / ተሽጧል\n\n'
@@ -20,16 +20,29 @@ function formatTelegramPost(listing, baseUrl = 'http://localhost:5173') {
   if (listing.tradeInAccepted) tags.push('Trade-in OK (ለውጥ ይቻላል)');
   if (listing.conditionChecks?.adminInspected) tags.push('Verified in Adama ✅');
 
+  const priceLine =
+    listing.previousPriceEtb && listing.previousPriceEtb > listing.priceEtb
+      ? `💰 ${formatEtb(listing.priceEtb)} ብር (Was ${formatEtb(listing.previousPriceEtb)} ብር)`
+      : `💰 ${formatEtb(listing.priceEtb)} ብር`;
+
   const lines = [
     `${statusBanner}📦 ${listing.model}`,
     '',
     `⚡ ${listing.storage} / ${listing.ram}`,
     `⚡ ${listing.conditionSummary || 'Original Condition'}`,
-    listing.batteryHealth ? `🔋 Battery: ${listing.batteryHealth}` : null,
+    listing.description ? `📝 ${listing.description}` : null,
     listing.neighborhood ? `📍 ${listing.neighborhood}` : null,
-    listing.createdAt ? `📅 Posted: ${new Date(listing.createdAt).toLocaleString('en-US', { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' })}` : null,
+    listing.createdAt
+      ? `📅 Posted: ${new Date(listing.createdAt).toLocaleString('en-US', {
+          month: 'short',
+          day: 'numeric',
+          year: 'numeric',
+          hour: 'numeric',
+          minute: '2-digit'
+        })}`
+      : null,
     '',
-    `💰 ${formatEtb(listing.priceEtb)} ብር`,
+    priceLine,
     tags.length ? `🏷️ ${tags.join(' · ')}` : null,
     '',
     `📲 ${listing.contactPhone || '0981898606'}`,
@@ -42,11 +55,28 @@ function formatTelegramPost(listing, baseUrl = 'http://localhost:5173') {
   return lines.join('\n');
 }
 
-async function sendTelegramMessage(text) {
+async function sendTelegramMessage(text, photoUrl = '') {
   const token = process.env.TELEGRAM_BOT_TOKEN;
   const chatId = process.env.TELEGRAM_CHANNEL_ID || '@SuperPhoneMarket';
   if (!token) {
     return { synced: false, reason: 'TELEGRAM_BOT_TOKEN not configured (preview only).' };
+  }
+
+  // Prefer sendPhoto when a public HTTPS photo URL is available
+  if (photoUrl && photoUrl.startsWith('https://')) {
+    const res = await fetch(`https://api.telegram.org/bot${token}/sendPhoto`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        chat_id: chatId,
+        photo: photoUrl,
+        caption: text.slice(0, 1020)
+      })
+    });
+    const data = await res.json();
+    if (data.ok) {
+      return { synced: true, messageId: data.result.message_id, isPhoto: true };
+    }
   }
 
   const res = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
@@ -72,6 +102,19 @@ async function editTelegramMessage(messageId, text) {
     return { synced: false, reason: 'Telegram bot or message_id unavailable.' };
   }
 
+  // Try editMessageCaption first (if original post used sendPhoto), then fallback to editMessageText
+  const capRes = await fetch(`https://api.telegram.org/bot${token}/editMessageCaption`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      chat_id: chatId,
+      message_id: messageId,
+      caption: text.slice(0, 1020)
+    })
+  });
+  const capData = await capRes.json();
+  if (capData.ok) return { synced: true };
+
   const res = await fetch(`https://api.telegram.org/bot${token}/editMessageText`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -95,6 +138,7 @@ async function notifyAdminNewSubmission(submission) {
 
   const text = [
     '📥 New Seller Submission!',
+    `🆔 ${submission.id}`,
     `📱 ${submission.model} (${submission.storage} / ${submission.ram})`,
     `💰 Asking: ${formatEtb(submission.askingPriceEtb)} ብር`,
     `👤 ${submission.sellerName} · ${submission.sellerPhone} (${submission.sellerTelegram || 'no TG'})`,

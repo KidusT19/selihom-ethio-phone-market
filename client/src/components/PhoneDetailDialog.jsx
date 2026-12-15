@@ -1,18 +1,63 @@
-import { useEffect, useState } from 'react';
-import { Calendar, Check, Copy, MapPin, PhoneCall, Send, ZoomIn, ZoomOut } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
+import {
+  BookmarkCheck,
+  Calendar,
+  Check,
+  Copy,
+  MapPin,
+  PhoneCall,
+  Send,
+  ZoomIn,
+  ZoomOut
+} from 'lucide-react';
 import ModalDialog from './ModalDialog';
+import { submitHoldRequest } from '../api';
 import { formatBirr, formatPostDate } from '../i18n';
 
-export default function PhoneDetailDialog({ phone, onClose, t }) {
+export default function PhoneDetailDialog({
+  phone,
+  allListings = [],
+  onSelectPhone,
+  onClose,
+  t
+}) {
   const [activeIndex, setActiveIndex] = useState(0);
   const [zoomed, setZoomed] = useState(false);
   const [copied, setCopied] = useState(false);
+
+  const [holdOpen, setHoldOpen] = useState(false);
+  const [holdForm, setHoldForm] = useState({ buyerName: '', buyerPhone: '', note: '' });
+  const [holdSubmitting, setHoldSubmitting] = useState(false);
+  const [holdMsg, setHoldMsg] = useState('');
+  const [holdErr, setHoldErr] = useState('');
 
   useEffect(() => {
     setActiveIndex(0);
     setZoomed(false);
     setCopied(false);
+    setHoldOpen(false);
+    setHoldMsg('');
+    setHoldErr('');
+    setHoldForm({ buyerName: '', buyerPhone: '', note: '' });
   }, [phone]);
+
+  const similarPhones = useMemo(() => {
+    if (!phone || phone.status !== 'sold') return [];
+    const candidates = allListings.filter(
+      (item) => item.id !== phone.id && item.status === 'available'
+    );
+    const sameBrand = candidates.filter(
+      (item) => item.brand.toLowerCase() === phone.brand.toLowerCase()
+    );
+    const others = candidates
+      .filter((item) => item.brand.toLowerCase() !== phone.brand.toLowerCase())
+      .sort(
+        (a, b) =>
+          Math.abs((a.priceEtb || 0) - (phone.priceEtb || 0)) -
+          Math.abs((b.priceEtb || 0) - (phone.priceEtb || 0))
+      );
+    return [...sameBrand, ...others].slice(0, 3);
+  }, [phone, allListings]);
 
   if (!phone) {
     return <ModalDialog open={false} onClose={onClose} title="" />;
@@ -25,6 +70,8 @@ export default function PhoneDetailDialog({ phone, onClose, t }) {
   const msgText = encodeURIComponent(
     `Hello! I want to buy ${phone.model} (${phone.storage}/${phone.ram}) - ${formatBirr(phone.priceEtb)} Birr\n${shareUrl}`
   );
+  const hasPriceDrop =
+    phone.previousPriceEtb && phone.previousPriceEtb > phone.priceEtb && phone.status !== 'sold';
 
   const statusLabel =
     phone.status === 'sold' ? t.sold : phone.status === 'reserved' ? t.reserved : t.available;
@@ -42,6 +89,27 @@ export default function PhoneDetailDialog({ phone, onClose, t }) {
       setTimeout(() => setCopied(false), 2000);
     } catch {
       // Clipboard blocked fallback ignored
+    }
+  }
+
+  async function handleHoldSubmit(e) {
+    e.preventDefault();
+    setHoldSubmitting(true);
+    setHoldErr('');
+    setHoldMsg('');
+    try {
+      await submitHoldRequest({
+        listingId: phone.id,
+        buyerName: holdForm.buyerName,
+        buyerPhone: holdForm.buyerPhone,
+        note: holdForm.note
+      });
+      setHoldMsg(t.holdSent);
+      setHoldOpen(false);
+    } catch (err) {
+      setHoldErr(err.message);
+    } finally {
+      setHoldSubmitting(false);
     }
   }
 
@@ -84,8 +152,15 @@ export default function PhoneDetailDialog({ phone, onClose, t }) {
 
         <div>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-            <div style={{ fontSize: '1.65rem', fontWeight: 800, color: 'var(--primary)' }}>
-              {formatBirr(phone.priceEtb)} {t.birr}
+            <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, flexWrap: 'wrap' }}>
+              <span style={{ fontSize: '1.65rem', fontWeight: 800, color: 'var(--primary)' }}>
+                {formatBirr(phone.priceEtb)} {t.birr}
+              </span>
+              {hasPriceDrop && (
+                <span className="card-old-price" style={{ fontSize: '0.95rem' }}>
+                  {formatBirr(phone.previousPriceEtb)} {t.birr}
+                </span>
+              )}
             </div>
             <span className={`status-badge ${statusClass}`} style={{ position: 'static', boxShadow: 'none' }}>
               {statusLabel}
@@ -113,9 +188,41 @@ export default function PhoneDetailDialog({ phone, onClose, t }) {
           )}
 
           {phone.status === 'sold' ? (
-            <div className="alert-banner alert-error" style={{ marginTop: 16 }}>
-              {t.soldBanner}
-            </div>
+            <>
+              <div className="alert-banner alert-error" style={{ marginTop: 16 }}>
+                {t.soldBanner}
+              </div>
+
+              {similarPhones.length > 0 && (
+                <div style={{ marginTop: 14 }}>
+                  <strong style={{ display: 'block', marginBottom: 8, fontSize: '0.92rem' }}>
+                    {t.similarPhones}
+                  </strong>
+                  <div className="notif-list">
+                    {similarPhones.map((item) => (
+                      <button
+                        key={item.id}
+                        type="button"
+                        className="notif-item"
+                        onClick={() => onSelectPhone?.(item)}
+                      >
+                        <img
+                          className="notif-thumb"
+                          src={item.images?.[0] || '/samples/samsung-a16.svg'}
+                          alt={item.model}
+                        />
+                        <span style={{ flex: 1, textAlign: 'start' }}>
+                          <strong style={{ display: 'block' }}>{item.model}</strong>
+                          <span style={{ fontSize: '0.84rem', color: 'var(--ink-muted)' }}>
+                            {formatBirr(item.priceEtb)} {t.birr} · {item.storage}
+                          </span>
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </>
           ) : (
             <div className="contact-actions">
               <a className="btn btn-emerald" href={`tel:${telNumber}`}>
@@ -132,7 +239,61 @@ export default function PhoneDetailDialog({ phone, onClose, t }) {
                 <Send size={17} />
                 {t.telegramDm} (@{tgUsername})
               </a>
+
+              {phone.status === 'available' && (
+                <button
+                  type="button"
+                  className="btn btn-outline"
+                  onClick={() => setHoldOpen((v) => !v)}
+                >
+                  <BookmarkCheck size={16} />
+                  {t.requestHold}
+                </button>
+              )}
             </div>
+          )}
+
+          {holdMsg && (
+            <div className="alert-banner alert-success" style={{ marginTop: 10 }} role="status">
+              {holdMsg}
+            </div>
+          )}
+
+          {holdOpen && phone.status === 'available' && (
+            <form className="hold-box form-grid" onSubmit={handleHoldSubmit}>
+              {holdErr && <div className="alert-banner alert-error">{holdErr}</div>}
+              <div className="field">
+                <label htmlFor="hold-name">Your Name *</label>
+                <input
+                  id="hold-name"
+                  required
+                  value={holdForm.buyerName}
+                  onChange={(e) => setHoldForm({ ...holdForm, buyerName: e.target.value })}
+                />
+              </div>
+              <div className="field">
+                <label htmlFor="hold-phone">Phone / Telegram *</label>
+                <input
+                  id="hold-phone"
+                  required
+                  placeholder="09... or @username"
+                  value={holdForm.buyerPhone}
+                  onChange={(e) => setHoldForm({ ...holdForm, buyerPhone: e.target.value })}
+                />
+              </div>
+              <div className="field">
+                <label htmlFor="hold-note">When are you coming? (Optional)</label>
+                <input
+                  id="hold-note"
+                  placeholder="e.g. Today at 4 PM in Adama"
+                  value={holdForm.note}
+                  onChange={(e) => setHoldForm({ ...holdForm, note: e.target.value })}
+                />
+              </div>
+              <button type="submit" className="btn btn-primary btn-sm" disabled={holdSubmitting}>
+                {holdSubmitting ? 'Sending...' : 'Confirm Hold Request'}
+              </button>
+            </form>
           )}
 
           <button
